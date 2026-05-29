@@ -45,6 +45,10 @@ export function importBathy(buffer) {
   if (buffer.byteLength - dataOffset < expectedBytes)
     throw new Error(`Datos .bay incompletos: se esperaban ${expectedBytes} bytes, hay ${buffer.byteLength - dataOffset}.`);
 
-  const data = new Float32Array(buffer, dataOffset, nx * ny);
+  // Float32Array requires the byte offset to be a multiple of 4. dataOffset =
+  // 4 + headerLen and headerLen is rarely a multiple of 4, so we always slice
+  // the data region into its own aligned ArrayBuffer before wrapping it.
+  const aligned = buffer.slice(dataOffset, dataOffset + expectedBytes);
+  const data = new Float32Array(aligned);
   return { data, nx, ny, dx, dy, bbox };
 }

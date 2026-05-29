@@ -111,12 +111,34 @@ export default function App() {
 
   const handleSaveBathy = useCallback(async () => {
     const { exportBathy } = await import('./utils/bathyFile');
-    const blob = exportBathy(bathy, { ...grid, bbox: bbox ?? {} });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `bathy_${grid.nx}x${grid.ny}.bay`;
-    a.click();
+    const blob            = exportBathy(bathy, { ...grid, bbox: bbox ?? {} });
+    const suggestedName   = `bathy_${grid.nx}x${grid.ny}.bay`;
+
+    // Use the File System Access API when available (Chrome/Edge) so the user
+    // gets a proper "Save As" dialog with a choosable name and location.
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName,
+          types: [{
+            description: 'Bay Sandbox bathymetry',
+            accept: { 'application/octet-stream': ['.bay'] },
+          }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return; // user cancelled — do nothing
+        // fall through to the download fallback
+      }
+    }
+
+    // Fallback for Firefox / Safari: trigger a normal browser download.
+    const url = URL.createObjectURL(blob);
+    const a   = document.createElement('a');
+    a.href = url; a.download = suggestedName; a.click();
     URL.revokeObjectURL(url);
   }, [bathy, grid, bbox]);
 
