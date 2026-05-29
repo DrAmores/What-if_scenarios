@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { PRESETS } from '../utils/presets';
 import { BATHY_SERVICES } from '../utils/bathyApi';
 import BboxMap from './BboxMap';
@@ -6,6 +6,7 @@ import BboxMap from './BboxMap';
 const TABS = [
   { id: 'synthetic', label: 'Sintético' },
   { id: 'api',       label: 'Batimetría API' },
+  { id: 'saved',     label: 'Guardada' },
 ];
 
 const GRID_SIZES = [
@@ -34,6 +35,9 @@ export default function DomainSetup({ onLoad }) {
   const dx_m = (lonSpan * 111320 * Math.cos(latCenter * Math.PI / 180)) / GRID_SIZES[gridIdx].nx;
   const domainLengthM = GRID_SIZES[gridIdx].ny * dy_m;
   const domainWidthM  = GRID_SIZES[gridIdx].nx * dx_m;
+
+  const savedFileRef = useRef(null);
+  const [savedMeta,  setSavedMeta]  = useState(null); // parsed header from .bay file
 
   const [apiBbox,    setApiBbox]    = useState({ west: 3.2478, south: 39.4036, east: 3.30, north: 39.4372 });
   const [apiIdx,     setApiIdx]     = useState(1);
@@ -77,13 +81,20 @@ export default function DomainSetup({ onLoad }) {
           };
         }
         onLoad({ type: 'preset', presetId, nx, ny, lonSpan, latSpan, latCenter, presetOptions });
-      } else {
+      } else if (tab === 'api') {
         const { nx, ny } = GRID_SIZES[apiIdx];
         const { fetchBathymetry } = await import('../utils/bathyApi');
         const serviceId = BATHY_SERVICES[serviceIdx].id;
         let data = await fetchBathymetry(serviceId, { ...apiBbox, nx, ny });
         data = await maybeApplyOsmMask(data, apiBbox, nx, ny);
         onLoad({ type: 'external', data, nx, ny, bbox: apiBbox });
+      } else {
+        const file = savedFileRef.current?.files?.[0];
+        if (!file) throw new Error('Selecciona un archivo .bay.');
+        const buffer = await file.arrayBuffer();
+        const { importBathy } = await import('../utils/bathyFile');
+        const { data, nx, ny, dx, dy, bbox } = importBathy(buffer);
+        onLoad({ type: 'saved', data, nx, ny, dx, dy, bbox });
       }
     } catch (e) {
       setError(e.message);
@@ -192,6 +203,49 @@ export default function DomainSetup({ onLoad }) {
           </div>
         )}
 
+        {tab === 'saved' && (
+          <div>
+            <p style={hint}>
+              Carga un archivo <b>.bay</b> guardado anteriormente desde la barra lateral
+              («Guardar batimetría…»).
+            </p>
+            <Field label="Archivo .bay">
+              <input
+                ref={savedFileRef}
+                type="file"
+                accept=".bay"
+                style={fileInput}
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (!file) { setSavedMeta(null); return; }
+                  file.arrayBuffer().then(buf => {
+                    try {
+                      const view = new DataView(buf);
+                      const hLen = view.getUint32(0, true);
+                      const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hLen)));
+                      setSavedMeta(meta);
+                    } catch { setSavedMeta(null); }
+                  });
+                }}
+              />
+            </Field>
+            {savedMeta && (
+              <div style={metaBox}>
+                <div><span style={metaKey}>Rejilla</span> {savedMeta.nx}×{savedMeta.ny} celdas</div>
+                <div><span style={metaKey}>Celda</span> {savedMeta.dx}×{savedMeta.dy} m</div>
+                {savedMeta.bbox && (
+                  <div>
+                    <span style={metaKey}>Bbox</span>{' '}
+                    {savedMeta.bbox.west?.toFixed(3)}° O, {savedMeta.bbox.south?.toFixed(3)}° S
+                    {' → '}
+                    {savedMeta.bbox.east?.toFixed(3)}° E, {savedMeta.bbox.north?.toFixed(3)}° N
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {error && <p style={errStyle}>{error}</p>}
 
         <button style={loadBtn} onClick={handleLoad} disabled={loading}>
@@ -276,3 +330,6 @@ const sel    = { width: '100%', background: '#2a3044', border: '1px solid #3a406
 const numInp = { width: '100%', background: '#2a3044', border: '1px solid #3a4060', color: '#dde', borderRadius: 4, padding: '5px 8px', fontSize: 13, boxSizing: 'border-box' };
 const errStyle  = { color: '#ff8888', fontSize: 12, marginTop: 10 };
 const loadBtn   = { marginTop: 18, width: '100%', background: '#1a5a2a', border: '1px solid #3a9a4a', color: '#aaffbb', borderRadius: 6, padding: '9px', cursor: 'pointer', fontSize: 14, fontWeight: 600 };
+const fileInput = { color: '#aac', fontSize: 13, width: '100%' };
+const metaBox   = { background: '#0d1117', border: '1px solid #2a3044', borderRadius: 4, padding: '8px 10px', fontSize: 11, color: '#aac', lineHeight: 1.7, marginTop: 6 };
+const metaKey   = { color: '#7ecfff', marginRight: 6 };

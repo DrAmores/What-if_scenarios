@@ -20,7 +20,7 @@ export default function Toolbar({
   flattenTarget, setFlattenTarget,
   showSizing, setShowSizing,
   grid, bbox,
-  onReset, onNewDomain,
+  onReset, onNewDomain, onSaveBathy,
 }) {
   return (
     <div style={styles.panel}>
@@ -39,6 +39,7 @@ export default function Toolbar({
           </div>
         )}
         <button style={styles.btn} onClick={onNewDomain}>Cambiar dominio</button>
+        <button style={styles.saveBtn} onClick={onSaveBathy}>Guardar batimetría…</button>
       </section>
 
       {/* Layer selector */}
@@ -189,5 +190,10 @@ const styles = {
   resetBtn: {
     marginTop: 'auto', background: '#3a2020', border: '1px solid #7a3030',
     color: '#ffaaaa', borderRadius: 4, padding: '6px', cursor: 'pointer', fontSize: 12,
+  },
+  saveBtn: {
+    marginTop: 4, background: '#1a3a2a', border: '1px solid #3a7a5a',
+    color: '#aaffcc', borderRadius: 4, padding: '5px 8px', cursor: 'pointer', fontSize: 12,
+    width: '100%',
   },
 };

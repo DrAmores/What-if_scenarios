@@ -69,6 +69,9 @@ export default function App() {
   const handleDomainLoad = useCallback(cfg => {
     if (cfg.type === 'preset') {
       loadPreset(cfg.presetId, cfg.nx, cfg.ny, cfg.lonSpan, cfg.latSpan, cfg.latCenter, cfg.presetOptions ?? {});
+    } else if (cfg.type === 'saved') {
+      // Saved files carry dx/dy directly — skip the haversine recalculation.
+      loadBathy(cfg.data, cfg.nx, cfg.ny, cfg.bbox, cfg.dx, cfg.dy);
     } else {
       loadBathy(cfg.data, cfg.nx, cfg.ny, cfg.bbox);
     }
@@ -106,6 +109,17 @@ export default function App() {
     setWindForcing({ wind_speed: f.wind_speed, wind_direction: f.wind_direction });
   }, [setForcing]);
 
+  const handleSaveBathy = useCallback(async () => {
+    const { exportBathy } = await import('./utils/bathyFile');
+    const blob = exportBathy(bathy, { ...grid, bbox: bbox ?? {} });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `bathy_${grid.nx}x${grid.ny}.bay`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [bathy, grid, bbox]);
+
   const handleSendToSchism = useCallback(() => {
     const payload = {
       grid, bbox: bbox ?? null,
@@ -139,6 +153,7 @@ export default function App() {
         grid={grid} bbox={bbox}
         onReset={() => setShowSetup(true)}
         onNewDomain={() => setShowSetup(true)}
+        onSaveBathy={handleSaveBathy}
       />
 
       <div style={{

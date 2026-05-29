@@ -70,9 +70,9 @@ export function useGrid() {
     setTick(t => t + 1);
   }, []);
 
-  const loadBathy = useCallback((newBathy, nx, ny, newBbox) => {
-    const dx = newBbox ? haversineDx(newBbox.west, newBbox.east, (newBbox.south + newBbox.north) / 2, nx) : DEFAULT_GRID.dx;
-    const dy = newBbox ? haversineDy(newBbox.south, newBbox.north, ny) : DEFAULT_GRID.dy;
+  const loadBathy = useCallback((newBathy, nx, ny, newBbox, overrideDx, overrideDy) => {
+    const dx = overrideDx ?? (newBbox ? haversineDx(newBbox.west, newBbox.east, (newBbox.south + newBbox.north) / 2, nx) : DEFAULT_GRID.dx);
+    const dy = overrideDy ?? (newBbox ? haversineDy(newBbox.south, newBbox.north, ny) : DEFAULT_GRID.dy);
     const newGrid = { nx, ny, dx: Math.round(dx), dy: Math.round(dy) };
     bathyRef.current  = newBathy;
     sizingRef.current = defaultSizing(nx, ny);
