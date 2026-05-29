@@ -148,8 +148,8 @@ function applyInitialCondition() {
         const k = j * nx + i;
         let dist, along;
         switch (type) {
-          case 'boundary_S': dist = j;          along = i - nx / 2; break;
-          case 'boundary_N': dist = ny - 1 - j; along = i - nx / 2; break;
+          case 'boundary_S': dist = ny - 1 - j; along = i - nx / 2; break;
+          case 'boundary_N': dist = j;          along = i - nx / 2; break;
           case 'boundary_W': dist = i;          along = j - ny / 2; break;
           case 'boundary_E': dist = nx - 1 - i; along = j - ny / 2; break;
           default: continue;
@@ -207,13 +207,17 @@ function step() {
       // u at east face
       if (i < nx - 1) {
         const kE = k + 1;
-        // Zero velocity if EITHER adjacent cell is dry — prevents spurious
-        // pressure gradients between water and land (the average-depth check
-        // Hf = 0.5*(Hw+0) > H_MIN would incorrectly allow the velocity).
-        if (H[k] < H_MIN || H[kE] < H_MIN) {
+        // Wet/dry face: open the face when the higher water surface stands
+        // above the higher bed (sill) by more than H_MIN. This lets water
+        // spill from a wet cell into a drier/lower neighbour — so dried cells
+        // can REWET and surges can overtop land — while still blocking flow
+        // when both surfaces sit below the sill (no spurious water↔land
+        // gradient at rest). Hf is the depth over the sill, used everywhere a
+        // face depth is needed.
+        const Hf = Math.max(eta[k], eta[kE]) - Math.max(zb[k], zb[kE]);
+        if (Hf < H_MIN) {
           u[k] = 0;
         } else {
-          const Hf   = 0.5 * (H[k] + H[kE]);
           const pgx  = -G * (eta[kE] - eta[k]) / dx;
           const wind = tauX / (RHO_W * Hf);
           let diff = 0;
@@ -231,13 +235,13 @@ function step() {
         u[k] = 0; // east wall
       }
 
-      // v at north face
+      // v at north face — same wet/dry sill treatment as the east face.
       if (j < ny - 1) {
         const kN = k + nx;
-        if (H[k] < H_MIN || H[kN] < H_MIN) {
+        const Hf = Math.max(eta[k], eta[kN]) - Math.max(zb[k], zb[kN]);
+        if (Hf < H_MIN) {
           v[k] = 0;
         } else {
-          const Hf   = 0.5 * (H[k] + H[kN]);
           const pgy  = -G * (eta[kN] - eta[k]) / dy;
           const wind = tauY / (RHO_W * Hf);
           let diff = 0;

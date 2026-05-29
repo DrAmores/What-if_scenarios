@@ -124,7 +124,7 @@ export default function BathyCanvas({ bathy, sizing, showSizing, onBrush, nx, ny
         style={{
           width: dispW, height: dispH,
           cursor: 'crosshair', display: 'block', borderRadius: 4,
-          imageRendering: 'pixelated',
+          imageRendering: 'auto',
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

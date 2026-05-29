@@ -6,11 +6,13 @@ export const BATHY_SERVICES = [
     id:    'emodnet',
     label: 'EMODnet Bathymetry (Mediterráneo / Europa)',
     proxy: '/emodnet-wcs',
+    nativeResDeg: 1 / 960,         // 1/16 arc-minute ≈ 115 m at 40°N
   },
   {
     id:    'gebco',
     label: 'GEBCO Global (NOAA NCEI)',
     proxy: '/gebco-wcs',
+    nativeResDeg: 15 / 3600,       // 15 arc-second ≈ 450 m
   },
 ];
 
@@ -81,10 +83,69 @@ export async function fetchBathymetry(serviceId, { west, south, east, north, nx,
     throw new Error(`El servidor devolvió un error XML:\n${text}`);
   }
 
-  return parseTiff(buffer, nx, ny, fromArrayBuffer);
+  // WCS servers already upsample to WIDTH×HEIGHT using nearest-neighbour, so
+  // parseTiff sees w=nx and computes σ≈0.5. We pass the service's known native
+  // resolution so the Gaussian is sized to the true source→output ratio instead.
+  const nativeRes = service.nativeResDeg ?? null;
+  return parseTiff(buffer, nx, ny, fromArrayBuffer, { west, east, north, south, nativeRes });
 }
 
-async function parseTiff(buffer, nx, ny, fromArrayBuffer) {
+// Bilinear interpolation on a flat row-major array (w columns, h rows).
+function bilinear(src, w, h, sx, sy) {
+  const x0 = Math.max(0, Math.min(w - 1, Math.floor(sx)));
+  const x1 = Math.min(w - 1, x0 + 1);
+  const y0 = Math.max(0, Math.min(h - 1, Math.floor(sy)));
+  const y1 = Math.min(h - 1, y0 + 1);
+  const fx = sx - x0, fy = sy - y0;
+  return (1 - fx) * (1 - fy) * src[y0 * w + x0]
+       +       fx  * (1 - fy) * src[y0 * w + x1]
+       + (1 - fx)  *       fy  * src[y1 * w + x0]
+       +       fx  *       fy  * src[y1 * w + x1];
+}
+
+// Separable Gaussian smooth (two 1-D passes). Eliminates block artifacts that
+// arise when the source raster is much coarser than the output grid: bilinear
+// only smooths cell edges, the interior of each source cell stays uniform.
+// sigma is in output-grid cells; radius = ceil(3σ).
+function gaussianSmooth(data, nx, ny, sigma) {
+  const radius = Math.ceil(3 * sigma);
+  const kernel = new Float32Array(2 * radius + 1);
+  let ksum = 0;
+  for (let k = -radius; k <= radius; k++) {
+    kernel[k + radius] = Math.exp(-0.5 * k * k / (sigma * sigma));
+    ksum += kernel[k + radius];
+  }
+  for (let k = 0; k < kernel.length; k++) kernel[k] /= ksum;
+
+  // Horizontal pass
+  const tmp = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      let v = 0;
+      for (let k = -radius; k <= radius; k++) {
+        v += kernel[k + radius] * data[j * nx + Math.max(0, Math.min(nx - 1, i + k))];
+      }
+      tmp[j * nx + i] = v;
+    }
+  }
+  // Vertical pass
+  const out = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      let v = 0;
+      for (let k = -radius; k <= radius; k++) {
+        v += kernel[k + radius] * tmp[Math.max(0, Math.min(ny - 1, j + k)) * nx + i];
+      }
+      out[j * nx + i] = v;
+    }
+  }
+  return out;
+}
+
+// nativeHint: optional { west, east, north, south, nativeRes } — used when the
+// WCS server already upsampled to nx×ny so the GeoTIFF dimensions equal the
+// output grid and we can't infer the source resolution from w/h alone.
+async function parseTiff(buffer, nx, ny, fromArrayBuffer, nativeHint = null) {
   const tiff    = await fromArrayBuffer(buffer);
   const image   = await tiff.getImage();
   // readRasters() returns TypedArray[] (one per band); use band 0 (elevation)
@@ -93,20 +154,32 @@ async function parseTiff(buffer, nx, ny, fromArrayBuffer) {
   const w = image.getWidth();
   const h = image.getHeight();
 
-  // Detect likely NoData sentinel values used by WCS services
+  // Replace NoData sentinel values with 0 before interpolating so they don't
+  // bleed into adjacent valid cells via bilinear weights.
   const NODATA_SENTINELS = [-9999, -32767, -32768, 99999, 9999];
   const isNoData = v => !isFinite(v) || NODATA_SENTINELS.includes(v);
+  const src = new Float32Array(w * h);
+  for (let k = 0; k < src.length; k++) src[k] = isNoData(raster[k]) ? 0 : raster[k];
 
   const out = new Float32Array(nx * ny);
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      const si = Math.min(Math.round((i / nx) * w), w - 1);
-      const sj = Math.min(Math.round((j / ny) * h), h - 1);
-      const v  = raster[sj * w + si];
-      out[j * nx + i] = isNoData(v) ? 0 : v;
-    }
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++)
+      out[j * nx + i] = bilinear(src, w, h, (i / nx) * w, (j / ny) * h);
+
+  // Compute sigma from the true source resolution.
+  // If the WCS already upsampled to nx×ny (w≈nx), fall back to the known native
+  // resolution of the service (passed via nativeHint) so the kernel is wide
+  // enough to cover one real source cell in output-cell units.
+  let sigma;
+  if (nativeHint?.nativeRes) {
+    const { west, east, north, south, nativeRes } = nativeHint;
+    const srcW = Math.max(1, (east  - west)  / nativeRes);
+    const srcH = Math.max(1, (north - south) / nativeRes);
+    sigma = (nx / (2 * srcW) + ny / (2 * srcH)) / 2;
+  } else {
+    sigma = (nx / (2 * w) + ny / (2 * h)) / 2;
   }
-  return out;
+  return sigma >= 0.5 ? gaussianSmooth(out, nx, ny, sigma) : out;
 }
 
 // Parse an uploaded GEBCO NetCDF file (ArrayBuffer) cropped to bbox and resampled to nx×ny.
@@ -130,20 +203,28 @@ export async function parseGebcoNetCDF(buffer, { west, south, east, north, nx, n
 
   const i0   = findNearest(lons, west),  i1 = findNearest(lons, east);
   const j0   = findNearest(lats, south), j1 = findNearest(lats, north);
-  const srcW = Math.abs(i1 - i0) + 1,   srcH = Math.abs(j1 - j0) + 1;
-  const iMin = Math.min(i0, i1),         jMin = Math.min(j0, j1);
+  const iMin = Math.min(i0, i1),         iMax = Math.max(i0, i1);
+  const jMin = Math.min(j0, j1),         jMax = Math.max(j0, j1);
+  const srcW = iMax - iMin + 1,          srcH = jMax - jMin + 1;
   const latAsc = lats[1] > lats[0];
 
-  const out = new Float32Array(nx * ny);
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      const si    = iMin + Math.min(Math.round((i / nx) * srcW), srcW - 1);
-      const sjRaw = jMin + Math.min(Math.round((j / ny) * srcH), srcH - 1);
-      const sj    = latAsc ? sjRaw : (jMin + srcH - 1 - (sjRaw - jMin));
-      out[j * nx + i] = elev[sj * nLon + si];
-    }
+  // Extract the subcrop into a contiguous array with j=0=NORTH (matching parseTiff).
+  // For ascending lats (GEBCO standard: south→north), the north row is at jMax → flip j.
+  const src = new Float32Array(srcW * srcH);
+  for (let sj = 0; sj < srcH; sj++) {
+    const srcLatJ = latAsc ? (jMax - sj) : (jMin + sj);
+    for (let si = 0; si < srcW; si++)
+      src[sj * srcW + si] = elev[srcLatJ * nLon + (iMin + si)];
   }
-  return out;
+
+  // Bilinear resample to nx×ny.
+  const out = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++)
+      out[j * nx + i] = bilinear(src, srcW, srcH, (i / nx) * srcW, (j / ny) * srcH);
+
+  const sigma = (nx / (2 * srcW) + ny / (2 * srcH)) / 2;
+  return sigma >= 0.5 ? gaussianSmooth(out, nx, ny, sigma) : out;
 }
 
 function findNearest(arr, value) {

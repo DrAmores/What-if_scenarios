@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { PRESETS } from '../utils/presets';
 import { BATHY_SERVICES } from '../utils/bathyApi';
+import BboxMap from './BboxMap';
 
 const TABS = [
   { id: 'synthetic', label: 'Sintético' },
@@ -208,7 +209,8 @@ export default function DomainSetup({ onLoad }) {
             <Field label="Tamaño de rejilla de salida">
               <GridSelect idx={uploadIdx} onChange={setUploadIdx} />
             </Field>
-            <p style={{ ...hint, marginTop: 4 }}>Bounding box a recortar del archivo:</p>
+            <p style={{ ...hint, marginTop: 4 }}>Dibuja el área a recortar del archivo sobre el mapa, o ajusta las coordenadas:</p>
+            <BboxMap bbox={uploadBbox} onChange={setUploadBbox} />
             <BboxFields bbox={uploadBbox} onChange={setUploadBbox} />
             <OsmCoastToggle checked={forceOsmCoast} onChange={setForceOsmCoast} />
           </div>
@@ -226,6 +228,8 @@ export default function DomainSetup({ onLoad }) {
             <Field label="Tamaño de rejilla de salida">
               <GridSelect idx={apiIdx} onChange={setApiIdx} />
             </Field>
+            <p style={{ ...hint, marginTop: 4 }}>Dibuja el área de interés sobre el mapa, o ajusta las coordenadas:</p>
+            <BboxMap bbox={apiBbox} onChange={setApiBbox} />
             <BboxFields bbox={apiBbox} onChange={setApiBbox} />
             <OsmCoastToggle checked={forceOsmCoast} onChange={setForceOsmCoast} />
           </div>
