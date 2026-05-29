@@ -41,7 +41,7 @@ export default function WindArrow({ speed, direction }) {
       <svg width={SIZE} height={SIZE}>
         {/* Compass ring */}
         <circle cx={CX} cy={CY} r={26} fill="none" stroke="#334" strokeWidth={1} />
-        {['N','E','S','O'].map((label, i) => {
+        {['N','E','S','W'].map((label, i) => {
           const a = i * Math.PI / 2;
           return (
             <text key={label}

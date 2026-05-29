@@ -45,7 +45,7 @@ export async function fetchOsmCoastline(bbox) {
     method: 'POST',
     body: 'data=' + encodeURIComponent(q),
   });
-  if (!res.ok) throw new Error(`Overpass respondió ${res.status} ${res.statusText}`);
+  if (!res.ok) throw new Error(`Overpass responded ${res.status} ${res.statusText}`);
   const json = await res.json();
 
   const ways = (json.elements || [])

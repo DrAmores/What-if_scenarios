@@ -84,7 +84,7 @@ export default function TimeSeriesPanel({ history, variable, cell, onClose }) {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 2 }}>
         <span style={{ fontSize: 10, color: '#778', flex: 1 }}>
-          Serie temporal — {label}
+          Time series — {label}
         </span>
         <button onClick={onClose} style={{
           background: 'none', border: 'none', color: '#556',

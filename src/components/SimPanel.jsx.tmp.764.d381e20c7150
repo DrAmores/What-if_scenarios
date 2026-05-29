@@ -1,0 +1,378 @@
+import { useState, useEffect, useCallback } from 'react';
+
+const DIR_LABELS = ['N','NE','E','SE','S','SO','O','NO'];
+function dirLabel(deg) {
+  return DIR_LABELS[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+}
+function fmtTime(s) {
+  const h  = Math.floor(s / 3600);
+  const m  = Math.floor((s % 3600) / 60);
+  const ss = Math.floor(s % 60);
+  return `${h}h ${String(m).padStart(2,'0')}m ${String(ss).padStart(2,'0')}s`;
+}
+
+const VAR_OPTIONS = [
+  { id: 'eta',   label: 'η — Superficie libre' },
+  { id: 'H',     label: 'H — Profundidad total' },
+  { id: 'u',     label: 'u — Velocidad E-O' },
+  { id: 'v',     label: 'v — Velocidad N-S' },
+  { id: 'speed', label: '|U| — Módulo velocidad' },
+];
+
+const IC_OPTIONS = [
+  { id: 'none',       label: 'Sin perturbación' },
+  { id: 'gaussian',   label: 'Gaussiana central' },
+  { id: 'boundary_S', label: 'Pulso desde S' },
+  { id: 'boundary_N', label: 'Pulso desde N' },
+  { id: 'boundary_W', label: 'Pulso desde O' },
+  { id: 'boundary_E', label: 'Pulso desde E' },
+];
+
+const BND_TYPES = [
+  { id: 'wall',   label: 'Muro' },
+  { id: 'open',   label: 'Abierto (OBC)' },
+  { id: 'sponge', label: 'Esponja' },
+  { id: 'forced', label: 'Forzado' },
+];
+
+const DURATION_MODES = [
+  { id: 'continuous', label: 'Continuo' },
+  { id: 'periods',    label: 'N períodos' },
+  { id: 'minutes',    label: 'N minutos' },
+];
+
+const G_ACC = 9.81;
+
+const SIDES = [
+  { id: 'bnd_south', label: 'S' },
+  { id: 'bnd_north', label: 'N' },
+  { id: 'bnd_west',  label: 'O' },
+  { id: 'bnd_east',  label: 'E' },
+];
+
+export default function SimPanel({
+  isReady, isRunning, simTime, unstable,
+  onInit, onStart, onPause, onReset, onForcingChange,
+  variable, onVariableChange,
+  colorRange, onColorRangeChange,
+  geometry, grid,
+}) {
+  const [wind_speed,     setWindSpeed]  = useState(0);
+  const [wind_direction, setWindDir]    = useState(270);
+  const [pressure_anomaly, setPressure] = useState(0);
+
+  // Global wave
+  const [wave_amplitude, setWaveAmp]    = useState(0.4);
+  const [wave_period,    setWavePeriod] = useState(10);
+  const [wave_angle,     setWaveAngle]  = useState(0);
+  const [tide_duration_mode,  setDurMode]  = useState('continuous');
+  const [tide_duration_value, setDurValue] = useState(1);
+
+  // Per-boundary types
+  const [bnd_south, setBndSouth] = useState('forced');
+  const [bnd_north, setBndNorth] = useState('wall');
+  const [bnd_west,  setBndWest]  = useState('wall');
+  const [bnd_east,  setBndEast]  = useState('wall');
+  const [sponge_width, setSpongeWidth] = useState(12);
+
+  // Color scale
+  const [crAuto, setCrAuto] = useState(true);
+  const [crLo,   setCrLo]   = useState(-0.5);
+  const [crHi,   setCrHi]   = useState(0.5);
+
+  // IC
+  const [ic_type,          setIcType]    = useState('none');
+  const [eta_perturbation, setEtaPerturb] = useState(0.5);
+
+  const forcing = {
+    wind_speed, wind_direction, pressure_anomaly,
+    wave_amplitude, wave_period, wave_angle,
+    tide_duration_mode, tide_duration_value,
+    bnd_south, bnd_north, bnd_west, bnd_east,
+    sponge_width,
+    eta_perturbation, ic_type,
+  };
+
+  // Push runtime forcing (excludes IC — those are consumed at init/reset)
+  useEffect(() => {
+    onForcingChange({
+      wind_speed, wind_direction, pressure_anomaly,
+      wave_amplitude, wave_period, wave_angle,
+      tide_duration_mode, tide_duration_value,
+      bnd_south, bnd_north, bnd_west, bnd_east,
+      sponge_width,
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    wind_speed, wind_direction, pressure_anomaly,
+    wave_amplitude, wave_period, wave_angle,
+    tide_duration_mode, tide_duration_value,
+    bnd_south, bnd_north, bnd_west, bnd_east,
+    sponge_width,
+  ]);
+
+  // ── Derived quantities for harbor_shelf geometry ──────────────────────────
+  const isHarborShelf = geometry?.kind === 'harbor_shelf';
+  const T_seconds   = wave_period * 60;
+  const c_shelf     = isHarborShelf ? Math.sqrt(G_ACC * geometry.h_shelf)  : null;
+  const c_harbor    = isHarborShelf ? Math.sqrt(G_ACC * geometry.h_harbor) : null;
+  const lambdaShelf = isHarborShelf ? c_shelf * T_seconds : null;
+  const L_port_m    = isHarborShelf ? geometry.L_port_cells * grid.dy : null;
+  const T_res_s     = isHarborShelf ? 4 * L_port_m / c_harbor : null;
+  const T_res_min   = isHarborShelf ? T_res_s / 60 : null;
+
+  const snapToResonance = useCallback(() => {
+    if (T_res_min == null) return;
+    setWavePeriod(Math.max(0.1, Math.round(T_res_min * 10) / 10));
+  }, [T_res_min]);
+
+  // Color range
+  useEffect(() => {
+    onColorRangeChange({ auto: crAuto, lo: crLo, hi: crHi });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crAuto, crLo, crHi]);
+
+  const handleLoChange = useCallback(v => { setCrLo(v); if (v >= crHi) setCrHi(v + 0.01); }, [crHi]);
+  const handleHiChange = useCallback(v => { setCrHi(v); if (v <= crLo) setCrLo(v - 0.01); }, [crLo]);
+
+  const anyNonWall = [bnd_south, bnd_north, bnd_west, bnd_east].some(t => t !== 'wall');
+  const anySpongeLike = [bnd_south, bnd_north, bnd_west, bnd_east].some(t => t === 'sponge' || t === 'forced');
+
+  return (
+    <div style={styles.panel}>
+      <h3 style={styles.title}>Simulación SWE</h3>
+
+      {/* Time */}
+      <div style={styles.timeBox}>
+        <span style={styles.timeLabel}>Tiempo simulado</span>
+        <span style={styles.timeValue}>{fmtTime(simTime)}</span>
+      </div>
+
+      {unstable && (
+        <div style={styles.warnBox}>
+          ⚠ Inestabilidad numérica. Reduce amplitud y reinicia.
+        </div>
+      )}
+
+      {/* Controls */}
+      <div style={styles.btnRow}>
+        <button style={styles.btnGreen} onClick={() => onInit(forcing)} disabled={isRunning}>Inicializar</button>
+        {isRunning
+          ? <button style={styles.btnYellow} onClick={onPause}>Pausar</button>
+          : <button style={styles.btnGreen}  onClick={onStart} disabled={!isReady}>Correr</button>
+        }
+        <button style={styles.btnRed} onClick={onReset} disabled={!isReady}>Reset</button>
+      </div>
+
+      <hr style={styles.hr} />
+
+      {/* Variable */}
+      <Section label="Variable mostrada">
+        <select value={variable} onChange={e => onVariableChange(e.target.value)} style={styles.select}>
+          {VAR_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+      </Section>
+
+      {/* Color scale */}
+      <Section label="Escala de color">
+        <label style={styles.checkRow}>
+          <input type="checkbox" checked={crAuto} onChange={e => setCrAuto(e.target.checked)} style={{ marginRight: 5 }} />
+          Automática
+        </label>
+        {!crAuto && (
+          <>
+            <Slider label={`Mín: ${crLo.toFixed(2)}`} value={crLo} min={-10} max={10} step={0.01} onChange={handleLoChange} />
+            <Slider label={`Máx: ${crHi.toFixed(2)}`} value={crHi} min={-10} max={10} step={0.01} onChange={handleHiChange} />
+          </>
+        )}
+      </Section>
+
+      <hr style={styles.hr} />
+
+      {/* Wind */}
+      <Section label="Viento">
+        <Slider label={`Velocidad: ${wind_speed} m/s`}
+          value={wind_speed} min={0} max={40} step={1} onChange={setWindSpeed} />
+        <Slider label={`Dirección: ${wind_direction}° ${dirLabel(wind_direction)} (desde)`}
+          value={wind_direction} min={0} max={359} step={1} onChange={setWindDir} />
+      </Section>
+
+      {/* Pressure */}
+      <Section label="Presión atmosférica">
+        <Slider label={`Anomalía: ${pressure_anomaly > 0 ? '+' : ''}${pressure_anomaly} hPa`}
+          value={pressure_anomaly} min={-30} max={30} step={1} onChange={setPressure} />
+        <p style={styles.hint}>
+          Barómetro invertido: {(-(pressure_anomaly * 100) / (1025 * 9.81)).toFixed(3)} m
+        </p>
+      </Section>
+
+      <hr style={styles.hr} />
+
+      {/* Wave properties */}
+      <Section label="Onda (propiedades globales)">
+        <Slider label={`Amplitud: ${wave_amplitude.toFixed(2)} m`}
+          value={wave_amplitude} min={0} max={2} step={0.05} onChange={setWaveAmp} />
+
+        <div style={{ marginBottom: 8 }}>
+          <div style={styles.hint2}>Período T (min)</div>
+          <input type="number" min={0.1} max={1500} step={0.1} value={wave_period}
+            onChange={e => setWavePeriod(Math.max(0.1, parseFloat(e.target.value) || 0.1))}
+            style={styles.numInput} />
+        </div>
+
+        <Slider label={`Ángulo θ: ${wave_angle > 0 ? '+' : ''}${wave_angle}° desde normal`}
+          value={wave_angle} min={-89} max={89} step={1} onChange={setWaveAngle} />
+        <p style={styles.hint}>
+          θ=0 → incidencia normal. Positivo → tilt hacia el E (bordes S/N) o N (bordes O/E).
+        </p>
+
+        <div style={{ marginBottom: 6 }}>
+          <div style={styles.hint2}>Duración del forzamiento</div>
+          <select value={tide_duration_mode} onChange={e => setDurMode(e.target.value)} style={styles.select}>
+            {DURATION_MODES.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select>
+          {tide_duration_mode !== 'continuous' && (
+            <input type="number" min={0.1} step={0.25} value={tide_duration_value}
+              onChange={e => setDurValue(Math.max(0.1, parseFloat(e.target.value) || 0.1))}
+              style={{ ...styles.numInput, marginTop: 4 }} />
+          )}
+          {tide_duration_mode === 'periods' && (
+            <p style={styles.hint}>
+              ≈ {(tide_duration_value * wave_period).toFixed(1)} min · {tide_duration_value < 1 ? 'sub-λ burst' : `${tide_duration_value} períodos`}
+            </p>
+          )}
+        </div>
+
+        {/* Harbor resonance info */}
+        {isHarborShelf && (
+          <div style={styles.derivedBox}>
+            <DerivedRow label="λ plataforma" value={lambdaShelf >= 1000 ? `${(lambdaShelf/1000).toFixed(2)} km` : `${lambdaShelf.toFixed(0)} m`} />
+            <DerivedRow label="L puerto" value={`${L_port_m.toFixed(0)} m`} />
+            <DerivedRow label="T resonancia ¼λ" value={`${T_res_min.toFixed(2)} min`} />
+            <button onClick={snapToResonance} style={styles.resBtn}>Ajustar T a resonancia</button>
+            <p style={styles.hint}>c_plat={c_shelf.toFixed(1)} m/s · c_puerto={c_harbor.toFixed(1)} m/s</p>
+          </div>
+        )}
+      </Section>
+
+      <hr style={styles.hr} />
+
+      {/* Boundaries */}
+      <Section label="Fronteras">
+        <div style={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: '4px 6px', alignItems: 'center' }}>
+          {SIDES.map(({ id, label }) => {
+            const val = id === 'bnd_south' ? bnd_south
+                      : id === 'bnd_north' ? bnd_north
+                      : id === 'bnd_west'  ? bnd_west
+                      : bnd_east;
+            const set = id === 'bnd_south' ? setBndSouth
+                      : id === 'bnd_north' ? setBndNorth
+                      : id === 'bnd_west'  ? setBndWest
+                      : setBndEast;
+            return [
+              <span key={id+'-lbl'} style={styles.bndLabel}>{label}</span>,
+              <select key={id} value={val} onChange={e => set(e.target.value)} style={styles.select}>
+                {BND_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+              </select>,
+            ];
+          })}
+        </div>
+
+        {anySpongeLike && (
+          <div style={{ marginTop: 8 }}>
+            <div style={styles.hint2}>Ancho esponja (celdas)</div>
+            <input type="number" min={2} max={50} step={1} value={sponge_width}
+              onChange={e => setSpongeWidth(Math.max(2, parseInt(e.target.value) || 2))}
+              style={styles.numInput} />
+            <p style={styles.hint}>
+              Activo en bordes Esponja y Forzado. Ancho ≈ ½λ recomendado.
+            </p>
+          </div>
+        )}
+
+        {anyNonWall && (
+          <div style={styles.bndLegend}>
+            <div><span style={styles.bndTag}>Muro</span> reflexión total</div>
+            <div><span style={styles.bndTag}>Abierto</span> OBC Mur 1er orden</div>
+            <div><span style={styles.bndTag}>Esponja</span> amortiguación hacia reposo</div>
+            <div><span style={styles.bndTag}>Forzado</span> onda entrante + esponja anti-reflexión</div>
+          </div>
+        )}
+      </Section>
+
+      <hr style={styles.hr} />
+
+      {/* IC */}
+      <Section label="Condición inicial η">
+        <select value={ic_type} onChange={e => setIcType(e.target.value)} style={styles.select}>
+          {IC_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+        {ic_type !== 'none' && (
+          <Slider label={`Amplitud: ${eta_perturbation} m`}
+            value={eta_perturbation} min={-3} max={3} step={0.1} onChange={setEtaPerturb} />
+        )}
+        <p style={styles.hint}>Se aplica al inicializar / reset.</p>
+      </Section>
+    </div>
+  );
+}
+
+function Section({ label, children }) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <div style={{ fontSize: 11, color: '#7ecfff', marginBottom: 6, fontWeight: 600 }}>{label}</div>
+      {children}
+    </div>
+  );
+}
+
+function Slider({ label, value, min, max, step, onChange }) {
+  return (
+    <div style={{ marginBottom: 8 }}>
+      <div style={{ fontSize: 11, color: '#aac', marginBottom: 3 }}>{label}</div>
+      <input type="range" min={min} max={max} step={step} value={value}
+        onChange={e => onChange(Number(e.target.value))} style={{ width: '100%' }} />
+    </div>
+  );
+}
+
+function DerivedRow({ label, value }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}>
+      <span style={{ color: '#7ecfff' }}>{label}</span>
+      <span style={{ color: '#dde', fontFamily: 'monospace' }}>{value}</span>
+    </div>
+  );
+}
+
+const styles = {
+  panel: {
+    width: 240, minWidth: 240,
+    background: '#1a1f2e', color: '#dde',
+    padding: '14px 12px',
+    display: 'flex', flexDirection: 'column',
+    overflowY: 'auto',
+    fontFamily: 'system-ui, sans-serif', fontSize: 13,
+    borderLeft: '1px solid #2a3044',
+  },
+  title:     { margin: '0 0 12px', fontSize: 14, color: '#7ecfff' },
+  timeBox:   { background: '#0d1117', borderRadius: 6, padding: '8px 10px', marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 2 },
+  timeLabel: { fontSize: 10, color: '#556', textTransform: 'uppercase', letterSpacing: 1 },
+  timeValue: { fontSize: 18, fontFamily: 'monospace', color: '#7ecfff' },
+  warnBox:   { background: '#2a1a0a', border: '1px solid #8a5010', color: '#ffcc88', borderRadius: 4, padding: '6px 8px', fontSize: 11, marginBottom: 10 },
+  btnRow:    { display: 'flex', gap: 6, marginBottom: 12 },
+  btnGreen:  { flex:1, background:'#1a5a2a', border:'1px solid #3a9a4a', color:'#aaffbb', borderRadius:4, padding:'5px 4px', cursor:'pointer', fontSize:12 },
+  btnYellow: { flex:1, background:'#4a3a0a', border:'1px solid #8a6a1a', color:'#ffdd88', borderRadius:4, padding:'5px 4px', cursor:'pointer', fontSize:12 },
+  btnRed:    { flex:1, background:'#3a1a1a', border:'1px solid #7a3030', color:'#ffaaaa', borderRadius:4, padding:'5px 4px', cursor:'pointer', fontSize:12 },
+  hr:        { border:'none', borderTop:'1px solid #2a3044', margin:'4px 0 12px' },
+  hint:      { fontSize: 10, color: '#556', margin: '2px 0 4px', lineHeight: 1.4 },
+  hint2:     { fontSize: 11, color: '#aac', marginBottom: 3 },
+  select:    { width: '100%', background: '#0d1117', color: '#aac', border: '1px solid #2a3044', borderRadius: 4, padding: '4px 6px', fontSize: 11, marginBottom: 4 },
+  numInput:  { width: '100%', background: '#0d1117', color: '#dde', border: '1px solid #2a3044', borderRadius: 4, padding: '4px 6px', fontSize: 12, fontFamily: 'monospace', boxSizing: 'border-box' },
+  checkRow:  { display: 'flex', alignItems: 'center', fontSize: 11, color: '#aac', marginBottom: 6, cursor: 'pointer' },
+  derivedBox:{ background: '#0d1117', border: '1px solid #2a3044', borderRadius: 5, padding: '8px 10px', marginTop: 6 },
+  resBtn:    { width: '100%', marginTop: 6, background: '#1a3a5a', border: '1px solid #3a7ab0', color: '#aaddff', borderRadius: 4, padding: '5px 6px', cursor: 'pointer', fontSize: 11, fontWeight: 600 },
+  bndLabel:  { fontSize: 13, color: '#7ecfff', fontWeight: 600, textAlign: 'center' },
+  bndLegend: { marginTop: 8, fontSize: 10, color: '#556', lineHeight: 1.8 },
+  bndTag:    { color: '#aac', fontWeight: 600, marginRight: 4 },
+};

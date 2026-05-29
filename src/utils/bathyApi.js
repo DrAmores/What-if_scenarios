@@ -4,7 +4,7 @@
 export const BATHY_SERVICES = [
   {
     id:    'emodnet',
-    label: 'EMODnet Bathymetry (Mediterráneo / Europa)',
+    label: 'EMODnet Bathymetry (Mediterranean / Europe)',
     proxy: '/emodnet-wcs',
     nativeResDeg: 1 / 960,         // 1/16 arc-minute ≈ 115 m at 40°N
   },
@@ -33,8 +33,8 @@ async function discoverCoverage(proxy) {
 
   if (names.length === 0) {
     throw new Error(
-      `GetCapabilities no devolvió coverages.\n` +
-      `Respuesta del servidor:\n${text.slice(0, 600)}`
+      `GetCapabilities returned no coverages.\n` +
+      `Server response:\n${text.slice(0, 600)}`
     );
   }
 
@@ -48,7 +48,7 @@ export async function fetchBathymetry(serviceId, { west, south, east, north, nx,
   const { fromArrayBuffer } = await import('geotiff');
 
   const service = BATHY_SERVICES.find(s => s.id === serviceId);
-  if (!service) throw new Error(`Servicio desconocido: ${serviceId}`);
+  if (!service) throw new Error(`Unknown service: ${serviceId}`);
 
   const coverage = await discoverCoverage(service.proxy);
 
@@ -69,18 +69,18 @@ export async function fetchBathymetry(serviceId, { west, south, east, north, nx,
   try {
     res = await fetch(`${service.proxy}?${params}`);
   } catch (e) {
-    throw new Error(`No se pudo conectar con ${service.label}: ${e.message}`);
+    throw new Error(`Could not connect to ${service.label}: ${e.message}`);
   }
 
   if (!res.ok)
-    throw new Error(`${service.label} respondió ${res.status} ${res.statusText}`);
+    throw new Error(`${service.label} responded ${res.status} ${res.statusText}`);
 
   const buffer = await res.arrayBuffer();
 
   // Detect XML error response (starts with '<')
   if (new Uint8Array(buffer)[0] === 0x3c) {
     const text = new TextDecoder().decode(buffer.slice(0, 800));
-    throw new Error(`El servidor devolvió un error XML:\n${text}`);
+    throw new Error(`The server returned an XML error:\n${text}`);
   }
 
   // WCS servers already upsample to WIDTH×HEIGHT using nearest-neighbour, so
@@ -193,7 +193,7 @@ export async function parseGebcoNetCDF(buffer, { west, south, east, north, nx, n
 
   if (!lonVar || !latVar || !elevVar)
     throw new Error(
-      `Variables no encontradas. Variables disponibles: ${nc.variables.map(v => v.name).join(', ')}`
+      `Variables not found. Available variables: ${nc.variables.map(v => v.name).join(', ')}`
     );
 
   const lons = nc.getDataVariable(lonVar.name);

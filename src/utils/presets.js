@@ -3,13 +3,13 @@
 // Convention: negative = below sea level (water), positive = above (land).
 
 export const PRESETS = [
-  { id: 'harbor_shelf', label: 'Puerto + Plataforma',    desc: 'Puerto rectangular sobre plataforma (meteotsunami)' },
-  { id: 'bay',          label: 'Bahía',                  desc: 'Bahía semicircular con canal de navegación' },
-  { id: 'island',       label: 'Isla',                   desc: 'Isla circular con plataforma somera' },
-  { id: 'harbor',       label: 'Puerto',                 desc: 'Puerto rectangular con bocana estrecha' },
-  { id: 'river',        label: 'Estuario / Río',         desc: 'Canal fluvial que desemboca en la costa' },
-  { id: 'shelf',        label: 'Plataforma',             desc: 'Plataforma continental con talud y cuenca' },
-  { id: 'flat',         label: 'Dominio plano',          desc: 'Lámina de agua uniforme para empezar desde cero' },
+  { id: 'harbor_shelf', label: 'Harbor + Shelf',  desc: 'Rectangular harbor on a shelf (meteotsunami)' },
+  { id: 'bay',          label: 'Bay',             desc: 'Semicircular bay with a navigation channel' },
+  { id: 'island',       label: 'Island',          desc: 'Circular island with a shallow shelf' },
+  { id: 'harbor',       label: 'Harbor',          desc: 'Rectangular harbor with a narrow mouth' },
+  { id: 'river',        label: 'Estuary / River', desc: 'River channel flowing into the coast' },
+  { id: 'shelf',        label: 'Shelf',           desc: 'Continental shelf with slope and basin' },
+  { id: 'flat',         label: 'Flat domain',     desc: 'Uniform sheet of water to start from scratch' },
 ];
 
 function idx(nx, i, j) { return j * nx + i; }

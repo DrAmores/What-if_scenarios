@@ -24,13 +24,13 @@ export async function fetchGebco({ west, south, east, north, nx, ny }) {
     res = await fetch(`${GEBCO_PROXY}?${params}`);
   } catch {
     throw new Error(
-      'No se pudo conectar con GEBCO. ' +
-      'En producción asegúrate de que el backend FastAPI tiene el endpoint /gebco-wcs activo.'
+      'Could not connect to GEBCO. ' +
+      'In production, make sure the FastAPI backend has the /gebco-wcs endpoint active.'
     );
   }
 
   if (!res.ok) {
-    throw new Error(`GEBCO WCS respondió ${res.status} ${res.statusText}. Comprueba la bounding box.`);
+    throw new Error(`GEBCO WCS responded ${res.status} ${res.statusText}. Check the bounding box.`);
   }
 
   const buffer = await res.arrayBuffer();
@@ -39,7 +39,7 @@ export async function fetchGebco({ west, south, east, north, nx, ny }) {
   const firstBytes = new Uint8Array(buffer, 0, 4);
   if (firstBytes[0] === 0x3c) { // '<' = XML
     const text = new TextDecoder().decode(buffer.slice(0, 500));
-    throw new Error(`GEBCO devolvió un error XML: ${text}`);
+    throw new Error(`GEBCO returned an XML error: ${text}`);
   }
 
   return parseTiff(buffer, nx, ny, fromArrayBuffer);
@@ -62,7 +62,7 @@ async function discoverCoverage() {
 
   if (names.length === 0)
     throw new Error(
-      `GEBCO GetCapabilities no devolvió coverages. Respuesta:\n${text.slice(0, 400)}`
+      `GEBCO GetCapabilities returned no coverages. Response:\n${text.slice(0, 400)}`
     );
 
   // Prefer a name that contains "gebco" (case-insensitive); fall back to the first one.
@@ -100,7 +100,7 @@ export async function parseGebcoNetCDF(buffer, { west, south, east, north, nx, n
   );
 
   if (!lonVar || !latVar || !elevVar)
-    throw new Error('No se encontraron variables lon/lat/elevation en el NetCDF.');
+    throw new Error('Could not find lon/lat/elevation variables in the NetCDF.');
 
   const lons = nc.getDataVariable(lonVar.name);
   const lats = nc.getDataVariable(latVar.name);

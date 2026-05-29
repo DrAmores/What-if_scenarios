@@ -19,6 +19,7 @@ export default function SimOverlay({
   colorRange,        // { auto, lo, hi }
   selectedCell,
   onCellClick,
+  overlayCanvasRef,
 }) {
   const canvasRef = useRef(null);
 
@@ -79,7 +80,7 @@ export default function SimOverlay({
 
   return (
     <canvas
-      ref={canvasRef}
+      ref={el => { canvasRef.current = el; if (overlayCanvasRef) overlayCanvasRef.current = el; }}
       width={nx} height={ny}
       onClick={handleClick}
       style={{

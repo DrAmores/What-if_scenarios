@@ -4,16 +4,16 @@ import { BATHY_SERVICES } from '../utils/bathyApi';
 import BboxMap from './BboxMap';
 
 const TABS = [
-  { id: 'synthetic', label: 'Sintético' },
-  { id: 'api',       label: 'Batimetría API' },
-  { id: 'saved',     label: 'Guardada' },
+  { id: 'synthetic', label: 'Synthetic' },
+  { id: 'api',       label: 'Bathymetry API' },
+  { id: 'saved',     label: 'Saved / scenario' },
 ];
 
 const GRID_SIZES = [
-  { label: 'Pequeño (80×60)',       nx: 80,  ny: 60  },
-  { label: 'Medio (160×110)',       nx: 160, ny: 110 },
-  { label: 'Grande (400×280)',      nx: 400, ny: 280 },
-  { label: 'Muy grande (700×500)', nx: 700, ny: 500 },
+  { label: 'Small (80×60)',       nx: 80,  ny: 60  },
+  { label: 'Medium (160×110)',    nx: 160, ny: 110 },
+  { label: 'Large (400×280)',     nx: 400, ny: 280 },
+  { label: 'Very large (700×500)', nx: 700, ny: 500 },
 ];
 
 export default function DomainSetup({ onLoad }) {
@@ -37,7 +37,7 @@ export default function DomainSetup({ onLoad }) {
   const domainWidthM  = GRID_SIZES[gridIdx].nx * dx_m;
 
   const savedFileRef = useRef(null);
-  const [savedMeta,  setSavedMeta]  = useState(null); // parsed header from .bay file
+  const [savedMeta,  setSavedMeta]  = useState(null); // parsed preview from .bay / scenario file
 
   const [apiBbox,    setApiBbox]    = useState({ west: 3.2478, south: 39.4036, east: 3.30, north: 39.4372 });
   const [apiIdx,     setApiIdx]     = useState(1);
@@ -90,11 +90,17 @@ export default function DomainSetup({ onLoad }) {
         onLoad({ type: 'external', data, nx, ny, bbox: apiBbox });
       } else {
         const file = savedFileRef.current?.files?.[0];
-        if (!file) throw new Error('Selecciona un archivo .bay.');
-        const buffer = await file.arrayBuffer();
-        const { importBathy } = await import('../utils/bathyFile');
-        const { data, nx, ny, dx, dy, bbox } = importBathy(buffer);
-        onLoad({ type: 'saved', data, nx, ny, dx, dy, bbox });
+        if (!file) throw new Error('Select a .bay or scenario file.');
+        const isScenario = /\.json$/i.test(file.name);
+        if (isScenario) {
+          const { importScenario } = await import('../utils/scenarioFile');
+          const { grid, bbox, forcing, bathy } = importScenario(await file.text());
+          onLoad({ type: 'scenario', data: bathy, nx: grid.nx, ny: grid.ny, dx: grid.dx, dy: grid.dy, bbox, forcing });
+        } else {
+          const { importBathy } = await import('../utils/bathyFile');
+          const { data, nx, ny, dx, dy, bbox } = importBathy(await file.arrayBuffer());
+          onLoad({ type: 'saved', data, nx, ny, dx, dy, bbox });
+        }
       }
     } catch (e) {
       setError(e.message);
@@ -105,7 +111,7 @@ export default function DomainSetup({ onLoad }) {
   return (
     <div style={overlay}>
       <div style={modal}>
-        <h2 style={title}>Bay Sandbox — Configurar dominio</h2>
+        <h2 style={title}>Bay Sandbox — Configure domain</h2>
 
         <div style={tabBar}>
           {TABS.map(t => (
@@ -124,29 +130,29 @@ export default function DomainSetup({ onLoad }) {
                 ))}
               </select>
             </Field>
-            <Field label="Tamaño de rejilla">
+            <Field label="Grid size">
               <GridSelect idx={gridIdx} onChange={setGridIdx} />
             </Field>
             <Row>
-              <Field label="Longitud del dominio (°)">
+              <Field label="Domain longitude span (°)">
                 <NumInput value={lonSpan} min={0.01} max={10} step={0.05} onChange={setLonSpan} />
               </Field>
-              <Field label="Latitud del dominio (°)">
+              <Field label="Domain latitude span (°)">
                 <NumInput value={latSpan} min={0.01} max={10} step={0.05} onChange={setLatSpan} />
               </Field>
             </Row>
-            <Field label="Latitud central (para calcular dx en m)">
+            <Field label="Center latitude (to compute dx in m)">
               <NumInput value={latCenter} min={-90} max={90} step={0.5} onChange={setLatCenter} />
             </Field>
             {presetId === 'harbor' && (
               <>
-                <p style={hint}>Dimensiones del puerto (deben ser menores que el dominio):</p>
+                <p style={hint}>Harbor dimensions (must be smaller than the domain):</p>
                 <Row>
-                  <Field label="Anchura del puerto (°)">
+                  <Field label="Harbor width (°)">
                     <NumInput value={harborWidthDeg} min={0.01} max={lonSpan * 0.9} step={0.005}
                       onChange={v => setHarborWidth(Math.min(v, lonSpan * 0.9))} />
                   </Field>
-                  <Field label="Longitud del puerto (°)">
+                  <Field label="Harbor length (°)">
                     <NumInput value={harborLengthDeg} min={0.01} max={latSpan * 0.8} step={0.005}
                       onChange={v => setHarborLength(Math.min(v, latSpan * 0.8))} />
                   </Field>
@@ -156,26 +162,26 @@ export default function DomainSetup({ onLoad }) {
             {presetId === 'harbor_shelf' && (
               <>
                 <p style={hint}>
-                  Dimensiones del puerto en <b>metros</b> (dominio: {Math.round(domainWidthM)} m
-                  ancho × {Math.round(domainLengthM)} m largo).<br/>
-                  Resonancia 1/4-onda objetivo: λ_puerto = 4·L_puerto.
+                  Harbor dimensions in <b>metres</b> (domain: {Math.round(domainWidthM)} m
+                  wide × {Math.round(domainLengthM)} m long).<br/>
+                  Target ¼-wave resonance: λ_harbor = 4·L_harbor.
                 </p>
                 <Row>
-                  <Field label="Anchura del puerto (m)">
+                  <Field label="Harbor width (m)">
                     <NumInput value={harborWidthM} min={50} max={Math.round(domainWidthM * 0.9)} step={10}
                       onChange={v => setHarborWidthM(Math.min(v, domainWidthM * 0.9))} />
                   </Field>
-                  <Field label="Longitud del puerto (m)">
+                  <Field label="Harbor length (m)">
                     <NumInput value={harborLengthM} min={50} max={Math.round(domainLengthM * 0.6)} step={10}
                       onChange={v => setHarborLengthM(Math.min(v, domainLengthM * 0.6))} />
                   </Field>
                 </Row>
-                <p style={hint}>Profundidades:</p>
+                <p style={hint}>Depths:</p>
                 <Row>
-                  <Field label="Prof. mar (m)">
+                  <Field label="Sea depth (m)">
                     <NumInput value={shelfDepth} min={1} max={500} step={1} onChange={setShelfDepth} />
                   </Field>
-                  <Field label="Prof. puerto (m)">
+                  <Field label="Harbor depth (m)">
                     <NumInput value={harborDepth} min={1} max={100} step={0.5} onChange={setHarborDepth} />
                   </Field>
                 </Row>
@@ -186,17 +192,17 @@ export default function DomainSetup({ onLoad }) {
 
         {tab === 'api' && (
           <div>
-            <Field label="Servicio">
+            <Field label="Service">
               <select value={serviceIdx} onChange={e => setServiceIdx(Number(e.target.value))} style={sel}>
                 {BATHY_SERVICES.map((s, i) => (
                   <option key={s.id} value={i}>{s.label}</option>
                 ))}
               </select>
             </Field>
-            <Field label="Tamaño de rejilla de salida">
+            <Field label="Output grid size">
               <GridSelect idx={apiIdx} onChange={setApiIdx} />
             </Field>
-            <p style={{ ...hint, marginTop: 4 }}>Dibuja el área de interés sobre el mapa, o ajusta las coordenadas:</p>
+            <p style={{ ...hint, marginTop: 4 }}>Draw the area of interest on the map, or fine-tune the coordinates:</p>
             <BboxMap bbox={apiBbox} onChange={setApiBbox} />
             <BboxFields bbox={apiBbox} onChange={setApiBbox} />
             <OsmCoastToggle checked={forceOsmCoast} onChange={setForceOsmCoast} />
@@ -206,37 +212,47 @@ export default function DomainSetup({ onLoad }) {
         {tab === 'saved' && (
           <div>
             <p style={hint}>
-              Carga un archivo <b>.bay</b> guardado anteriormente desde la barra lateral
-              («Guardar batimetría…»).
+              Load a <b>.bay</b> bathymetry or a full <b>.bayscenario.json</b> scenario
+              (bathymetry + forcing parameters) saved earlier from the sidebar.
             </p>
-            <Field label="Archivo .bay">
+            <Field label=".bay or .json file">
               <input
                 ref={savedFileRef}
                 type="file"
-                accept=".bay"
+                accept=".bay,.json"
                 style={fileInput}
                 onChange={e => {
                   const file = e.target.files?.[0];
                   if (!file) { setSavedMeta(null); return; }
-                  file.arrayBuffer().then(buf => {
-                    try {
-                      const view = new DataView(buf);
-                      const hLen = view.getUint32(0, true);
-                      const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hLen)));
-                      setSavedMeta(meta);
-                    } catch { setSavedMeta(null); }
-                  });
+                  if (/\.json$/i.test(file.name)) {
+                    file.text().then(txt => {
+                      try {
+                        const obj = JSON.parse(txt);
+                        setSavedMeta({ ...obj.grid, bbox: obj.bbox, scenario: true });
+                      } catch { setSavedMeta(null); }
+                    });
+                  } else {
+                    file.arrayBuffer().then(buf => {
+                      try {
+                        const view = new DataView(buf);
+                        const hLen = view.getUint32(0, true);
+                        const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hLen)));
+                        setSavedMeta(meta);
+                      } catch { setSavedMeta(null); }
+                    });
+                  }
                 }}
               />
             </Field>
             {savedMeta && (
               <div style={metaBox}>
-                <div><span style={metaKey}>Rejilla</span> {savedMeta.nx}×{savedMeta.ny} celdas</div>
-                <div><span style={metaKey}>Celda</span> {savedMeta.dx}×{savedMeta.dy} m</div>
+                {savedMeta.scenario && <div><span style={metaKey}>Type</span> full scenario (bathymetry + forcing)</div>}
+                <div><span style={metaKey}>Grid</span> {savedMeta.nx}×{savedMeta.ny} cells</div>
+                <div><span style={metaKey}>Cell</span> {savedMeta.dx}×{savedMeta.dy} m</div>
                 {savedMeta.bbox && (
                   <div>
                     <span style={metaKey}>Bbox</span>{' '}
-                    {savedMeta.bbox.west?.toFixed(3)}° O, {savedMeta.bbox.south?.toFixed(3)}° S
+                    {savedMeta.bbox.west?.toFixed(3)}° W, {savedMeta.bbox.south?.toFixed(3)}° S
                     {' → '}
                     {savedMeta.bbox.east?.toFixed(3)}° E, {savedMeta.bbox.north?.toFixed(3)}° N
                   </div>
@@ -249,7 +265,7 @@ export default function DomainSetup({ onLoad }) {
         {error && <p style={errStyle}>{error}</p>}
 
         <button style={loadBtn} onClick={handleLoad} disabled={loading}>
-          {loading ? 'Cargando…' : 'Cargar dominio →'}
+          {loading ? 'Loading…' : 'Load domain →'}
         </button>
       </div>
     </div>
@@ -270,7 +286,7 @@ function BboxFields({ bbox, onChange }) {
   const set = (key, val) => onChange(prev => ({ ...prev, [key]: parseFloat(val) || 0 }));
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-      {[['west','Lon. O (°)'], ['east','Lon. E (°)'], ['south','Lat. S (°)'], ['north','Lat. N (°)']].map(([k, lbl]) => (
+      {[['west','Lon. W (°)'], ['east','Lon. E (°)'], ['south','Lat. S (°)'], ['north','Lat. N (°)']].map(([k, lbl]) => (
         <Field key={k} label={lbl}>
           <input type="number" step="0.01" value={bbox[k]} onChange={e => set(k, e.target.value)} style={numInp} />
         </Field>
@@ -283,8 +299,8 @@ function OsmCoastToggle({ checked, onChange }) {
   return (
     <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: '#aac', cursor: 'pointer' }}>
       <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
-      Forzar línea de costa OSM
-      <span style={{ ...hint, margin: 0 }}>(costa nítida OSM + profundidades del ráster)</span>
+      Enforce OSM coastline
+      <span style={{ ...hint, margin: 0 }}>(sharp OSM coastline + raster depths)</span>
     </label>
   );
 }

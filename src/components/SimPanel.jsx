@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 
-const DIR_LABELS = ['N','NE','E','SE','S','SO','O','NO'];
+const DIR_LABELS = ['N','NE','E','SE','S','SW','W','NW'];
 function dirLabel(deg) {
   return DIR_LABELS[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
 }
@@ -12,33 +12,33 @@ function fmtTime(s) {
 }
 
 const VAR_OPTIONS = [
-  { id: 'eta',   label: 'η — Superficie libre' },
-  { id: 'H',     label: 'H — Profundidad total' },
-  { id: 'u',     label: 'u — Velocidad E-O' },
-  { id: 'v',     label: 'v — Velocidad N-S' },
-  { id: 'speed', label: '|U| — Módulo velocidad' },
+  { id: 'eta',   label: 'η — Free surface' },
+  { id: 'H',     label: 'H — Total depth' },
+  { id: 'u',     label: 'u — E-W velocity' },
+  { id: 'v',     label: 'v — N-S velocity' },
+  { id: 'speed', label: '|U| — Speed' },
 ];
 
 const IC_OPTIONS = [
-  { id: 'none',       label: 'Sin perturbación' },
-  { id: 'gaussian',   label: 'Gaussiana central' },
-  { id: 'boundary_S', label: 'Pulso desde S' },
-  { id: 'boundary_N', label: 'Pulso desde N' },
-  { id: 'boundary_W', label: 'Pulso desde O' },
-  { id: 'boundary_E', label: 'Pulso desde E' },
+  { id: 'none',       label: 'No perturbation' },
+  { id: 'gaussian',   label: 'Central Gaussian' },
+  { id: 'boundary_S', label: 'Pulse from S' },
+  { id: 'boundary_N', label: 'Pulse from N' },
+  { id: 'boundary_W', label: 'Pulse from W' },
+  { id: 'boundary_E', label: 'Pulse from E' },
 ];
 
 const BND_TYPES = [
-  { id: 'wall',   label: 'Muro' },
-  { id: 'open',   label: 'Abierto (OBC)' },
-  { id: 'sponge', label: 'Esponja' },
-  { id: 'forced', label: 'Forzado' },
+  { id: 'wall',   label: 'Wall' },
+  { id: 'open',   label: 'Open (OBC)' },
+  { id: 'sponge', label: 'Sponge' },
+  { id: 'forced', label: 'Forced' },
 ];
 
 const DURATION_MODES = [
-  { id: 'continuous', label: 'Continuo' },
-  { id: 'periods',    label: 'N períodos' },
-  { id: 'minutes',    label: 'N minutos' },
+  { id: 'continuous', label: 'Continuous' },
+  { id: 'periods',    label: 'N periods' },
+  { id: 'minutes',    label: 'N minutes' },
 ];
 
 const G_ACC = 9.81;
@@ -46,7 +46,7 @@ const G_ACC = 9.81;
 const SIDES = [
   { id: 'bnd_south', label: 'S' },
   { id: 'bnd_north', label: 'N' },
-  { id: 'bnd_west',  label: 'O' },
+  { id: 'bnd_west',  label: 'W' },
   { id: 'bnd_east',  label: 'E' },
 ];
 
@@ -56,24 +56,27 @@ export default function SimPanel({
   variable, onVariableChange,
   colorRange, onColorRangeChange,
   geometry, grid,
+  initialForcing,
 }) {
-  const [wind_speed,     setWindSpeed]  = useState(0);
-  const [wind_direction, setWindDir]    = useState(270);
-  const [pressure_anomaly, setPressure] = useState(0);
+  const f0 = initialForcing || {};
+
+  const [wind_speed,     setWindSpeed]  = useState(f0.wind_speed ?? 0);
+  const [wind_direction, setWindDir]    = useState(f0.wind_direction ?? 270);
+  const [pressure_anomaly, setPressure] = useState(f0.pressure_anomaly ?? 0);
 
   // Global wave
-  const [wave_amplitude, setWaveAmp]    = useState(0.4);
-  const [wave_period,    setWavePeriod] = useState(10);
-  const [wave_angle,     setWaveAngle]  = useState(0);
-  const [tide_duration_mode,  setDurMode]  = useState('continuous');
-  const [tide_duration_value, setDurValue] = useState(1);
+  const [wave_amplitude, setWaveAmp]    = useState(f0.wave_amplitude ?? 0.4);
+  const [wave_period,    setWavePeriod] = useState(f0.wave_period ?? 10);
+  const [wave_angle,     setWaveAngle]  = useState(f0.wave_angle ?? 0);
+  const [tide_duration_mode,  setDurMode]  = useState(f0.tide_duration_mode ?? 'continuous');
+  const [tide_duration_value, setDurValue] = useState(f0.tide_duration_value ?? 1);
 
   // Per-boundary types
-  const [bnd_south, setBndSouth] = useState('forced');
-  const [bnd_north, setBndNorth] = useState('wall');
-  const [bnd_west,  setBndWest]  = useState('wall');
-  const [bnd_east,  setBndEast]  = useState('wall');
-  const [sponge_width, setSpongeWidth] = useState(12);
+  const [bnd_south, setBndSouth] = useState(f0.bnd_south ?? 'forced');
+  const [bnd_north, setBndNorth] = useState(f0.bnd_north ?? 'wall');
+  const [bnd_west,  setBndWest]  = useState(f0.bnd_west  ?? 'wall');
+  const [bnd_east,  setBndEast]  = useState(f0.bnd_east  ?? 'wall');
+  const [sponge_width, setSpongeWidth] = useState(f0.sponge_width ?? 12);
 
   // Color scale
   const [crAuto, setCrAuto] = useState(true);
@@ -81,8 +84,8 @@ export default function SimPanel({
   const [crHi,   setCrHi]   = useState(0.5);
 
   // IC
-  const [ic_type,          setIcType]    = useState('none');
-  const [eta_perturbation, setEtaPerturb] = useState(0.5);
+  const [ic_type,          setIcType]    = useState(f0.ic_type ?? 'none');
+  const [eta_perturbation, setEtaPerturb] = useState(f0.eta_perturbation ?? 0.5);
 
   const forcing = {
     wind_speed, wind_direction, pressure_anomaly,
@@ -140,26 +143,26 @@ export default function SimPanel({
 
   return (
     <div style={styles.panel}>
-      <h3 style={styles.title}>Simulación SWE</h3>
+      <h3 style={styles.title}>SWE simulation</h3>
 
       {/* Time */}
       <div style={styles.timeBox}>
-        <span style={styles.timeLabel}>Tiempo simulado</span>
+        <span style={styles.timeLabel}>Simulated time</span>
         <span style={styles.timeValue}>{fmtTime(simTime)}</span>
       </div>
 
       {unstable && (
         <div style={styles.warnBox}>
-          ⚠ Inestabilidad numérica. Reduce amplitud y reinicia.
+          ⚠ Numerical instability. Lower the amplitude and reset.
         </div>
       )}
 
       {/* Controls */}
       <div style={styles.btnRow}>
-        <button style={styles.btnGreen} onClick={() => onInit(forcing)} disabled={isRunning}>Inicializar</button>
+        <button style={styles.btnGreen} onClick={() => onInit(forcing)} disabled={isRunning}>Initialize</button>
         {isRunning
-          ? <button style={styles.btnYellow} onClick={onPause}>Pausar</button>
-          : <button style={styles.btnGreen}  onClick={onStart} disabled={!isReady}>Correr</button>
+          ? <button style={styles.btnYellow} onClick={onPause}>Pause</button>
+          : <button style={styles.btnGreen}  onClick={onStart} disabled={!isReady}>Run</button>
         }
         <button style={styles.btnRed} onClick={onReset} disabled={!isReady}>Reset</button>
       </div>
@@ -167,22 +170,22 @@ export default function SimPanel({
       <hr style={styles.hr} />
 
       {/* Variable */}
-      <Section label="Variable mostrada">
+      <Section label="Displayed variable">
         <select value={variable} onChange={e => onVariableChange(e.target.value)} style={styles.select}>
           {VAR_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
       </Section>
 
       {/* Color scale */}
-      <Section label="Escala de color">
+      <Section label="Color scale">
         <label style={styles.checkRow}>
           <input type="checkbox" checked={crAuto} onChange={e => setCrAuto(e.target.checked)} style={{ marginRight: 5 }} />
-          Automática
+          Auto
         </label>
         {!crAuto && (
           <>
-            <Slider label={`Mín: ${crLo.toFixed(2)}`} value={crLo} min={-10} max={10} step={0.01} onChange={handleLoChange} />
-            <Slider label={`Máx: ${crHi.toFixed(2)}`} value={crHi} min={-10} max={10} step={0.01} onChange={handleHiChange} />
+            <Slider label={`Min: ${crLo.toFixed(2)}`} value={crLo} min={-10} max={10} step={0.01} onChange={handleLoChange} />
+            <Slider label={`Max: ${crHi.toFixed(2)}`} value={crHi} min={-10} max={10} step={0.01} onChange={handleHiChange} />
           </>
         )}
       </Section>
@@ -190,44 +193,44 @@ export default function SimPanel({
       <hr style={styles.hr} />
 
       {/* Wind */}
-      <Section label="Viento">
-        <Slider label={`Velocidad: ${wind_speed} m/s`}
+      <Section label="Wind">
+        <Slider label={`Speed: ${wind_speed} m/s`}
           value={wind_speed} min={0} max={40} step={1} onChange={setWindSpeed} />
-        <Slider label={`Dirección: ${wind_direction}° ${dirLabel(wind_direction)} (desde)`}
+        <Slider label={`Direction: ${wind_direction}° ${dirLabel(wind_direction)} (from)`}
           value={wind_direction} min={0} max={359} step={1} onChange={setWindDir} />
       </Section>
 
       {/* Pressure */}
-      <Section label="Presión atmosférica">
-        <Slider label={`Anomalía: ${pressure_anomaly > 0 ? '+' : ''}${pressure_anomaly} hPa`}
+      <Section label="Atmospheric pressure">
+        <Slider label={`Anomaly: ${pressure_anomaly > 0 ? '+' : ''}${pressure_anomaly} hPa`}
           value={pressure_anomaly} min={-30} max={30} step={1} onChange={setPressure} />
         <p style={styles.hint}>
-          Barómetro invertido: {(-(pressure_anomaly * 100) / (1025 * 9.81)).toFixed(3)} m
+          Inverted barometer: {(-(pressure_anomaly * 100) / (1025 * 9.81)).toFixed(3)} m
         </p>
       </Section>
 
       <hr style={styles.hr} />
 
       {/* Wave properties */}
-      <Section label="Onda (propiedades globales)">
-        <Slider label={`Amplitud: ${wave_amplitude.toFixed(2)} m`}
+      <Section label="Wave (global properties)">
+        <Slider label={`Amplitude: ${wave_amplitude.toFixed(2)} m`}
           value={wave_amplitude} min={0} max={2} step={0.05} onChange={setWaveAmp} />
 
         <div style={{ marginBottom: 8 }}>
-          <div style={styles.hint2}>Período T (min)</div>
+          <div style={styles.hint2}>Period T (min)</div>
           <input type="number" min={0.1} max={1500} step={0.1} value={wave_period}
             onChange={e => setWavePeriod(Math.max(0.1, parseFloat(e.target.value) || 0.1))}
             style={styles.numInput} />
         </div>
 
-        <Slider label={`Ángulo θ: ${wave_angle > 0 ? '+' : ''}${wave_angle}° desde normal`}
+        <Slider label={`Angle θ: ${wave_angle > 0 ? '+' : ''}${wave_angle}° from normal`}
           value={wave_angle} min={-89} max={89} step={1} onChange={setWaveAngle} />
         <p style={styles.hint}>
-          θ=0 → incidencia normal. Positivo → tilt hacia el E (bordes S/N) o N (bordes O/E).
+          θ=0 → normal incidence. Positive → tilt toward E (S/N edges) or N (W/E edges).
         </p>
 
         <div style={{ marginBottom: 6 }}>
-          <div style={styles.hint2}>Duración del forzamiento</div>
+          <div style={styles.hint2}>Forcing duration</div>
           <select value={tide_duration_mode} onChange={e => setDurMode(e.target.value)} style={styles.select}>
             {DURATION_MODES.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
@@ -238,7 +241,7 @@ export default function SimPanel({
           )}
           {tide_duration_mode === 'periods' && (
             <p style={styles.hint}>
-              ≈ {(tide_duration_value * wave_period).toFixed(1)} min · {tide_duration_value < 1 ? 'sub-λ burst' : `${tide_duration_value} períodos`}
+              ≈ {(tide_duration_value * wave_period).toFixed(1)} min · {tide_duration_value < 1 ? 'sub-λ burst' : `${tide_duration_value} periods`}
             </p>
           )}
         </div>
@@ -246,11 +249,11 @@ export default function SimPanel({
         {/* Harbor resonance info */}
         {isHarborShelf && (
           <div style={styles.derivedBox}>
-            <DerivedRow label="λ plataforma" value={lambdaShelf >= 1000 ? `${(lambdaShelf/1000).toFixed(2)} km` : `${lambdaShelf.toFixed(0)} m`} />
-            <DerivedRow label="L puerto" value={`${L_port_m.toFixed(0)} m`} />
-            <DerivedRow label="T resonancia ¼λ" value={`${T_res_min.toFixed(2)} min`} />
-            <button onClick={snapToResonance} style={styles.resBtn}>Ajustar T a resonancia</button>
-            <p style={styles.hint}>c_plat={c_shelf.toFixed(1)} m/s · c_puerto={c_harbor.toFixed(1)} m/s</p>
+            <DerivedRow label="λ shelf" value={lambdaShelf >= 1000 ? `${(lambdaShelf/1000).toFixed(2)} km` : `${lambdaShelf.toFixed(0)} m`} />
+            <DerivedRow label="L harbor" value={`${L_port_m.toFixed(0)} m`} />
+            <DerivedRow label="T resonance ¼λ" value={`${T_res_min.toFixed(2)} min`} />
+            <button onClick={snapToResonance} style={styles.resBtn}>Snap T to resonance</button>
+            <p style={styles.hint}>c_shelf={c_shelf.toFixed(1)} m/s · c_harbor={c_harbor.toFixed(1)} m/s</p>
           </div>
         )}
       </Section>
@@ -258,7 +261,7 @@ export default function SimPanel({
       <hr style={styles.hr} />
 
       {/* Boundaries */}
-      <Section label="Fronteras">
+      <Section label="Boundaries">
         <div style={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: '4px 6px', alignItems: 'center' }}>
           {SIDES.map(({ id, label }) => {
             const val = id === 'bnd_south' ? bnd_south
@@ -280,22 +283,22 @@ export default function SimPanel({
 
         {anySpongeLike && (
           <div style={{ marginTop: 8 }}>
-            <div style={styles.hint2}>Ancho esponja (celdas)</div>
+            <div style={styles.hint2}>Sponge width (cells)</div>
             <input type="number" min={2} max={50} step={1} value={sponge_width}
               onChange={e => setSpongeWidth(Math.max(2, parseInt(e.target.value) || 2))}
               style={styles.numInput} />
             <p style={styles.hint}>
-              Activo en bordes Esponja y Forzado. Ancho ≈ ½λ recomendado.
+              Active on Sponge and Forced edges. Width ≈ ½λ recommended.
             </p>
           </div>
         )}
 
         {anyNonWall && (
           <div style={styles.bndLegend}>
-            <div><span style={styles.bndTag}>Muro</span> reflexión total</div>
-            <div><span style={styles.bndTag}>Abierto</span> OBC Mur 1er orden</div>
-            <div><span style={styles.bndTag}>Esponja</span> amortiguación hacia reposo</div>
-            <div><span style={styles.bndTag}>Forzado</span> onda entrante + esponja anti-reflexión</div>
+            <div><span style={styles.bndTag}>Wall</span> total reflection</div>
+            <div><span style={styles.bndTag}>Open</span> 1st-order Mur OBC</div>
+            <div><span style={styles.bndTag}>Sponge</span> damping toward rest</div>
+            <div><span style={styles.bndTag}>Forced</span> incoming wave + anti-reflection sponge</div>
           </div>
         )}
       </Section>
@@ -303,15 +306,15 @@ export default function SimPanel({
       <hr style={styles.hr} />
 
       {/* IC */}
-      <Section label="Condición inicial η">
+      <Section label="Initial condition η">
         <select value={ic_type} onChange={e => setIcType(e.target.value)} style={styles.select}>
           {IC_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
         {ic_type !== 'none' && (
-          <Slider label={`Amplitud: ${eta_perturbation} m`}
+          <Slider label={`Amplitude: ${eta_perturbation} m`}
             value={eta_perturbation} min={-3} max={3} step={0.1} onChange={setEtaPerturb} />
         )}
-        <p style={styles.hint}>Se aplica al inicializar / reset.</p>
+        <p style={styles.hint}>Applied on initialize / reset.</p>
       </Section>
     </div>
   );

@@ -1,7 +1,7 @@
 const BATHY_TOOLS = [
-  { id: 'dig',     label: 'Dragar'    },
-  { id: 'build',   label: 'Construir' },
-  { id: 'flatten', label: 'Nivelar'   },
+  { id: 'dig',     label: 'Dig'     },
+  { id: 'build',   label: 'Build'   },
+  { id: 'flatten', label: 'Flatten' },
 ];
 
 const SIZING_PRESETS = [
@@ -20,7 +20,7 @@ export default function Toolbar({
   flattenTarget, setFlattenTarget,
   showSizing, setShowSizing,
   grid, bbox,
-  onReset, onNewDomain, onSaveBathy,
+  onReset, onNewDomain, onSaveBathy, onSaveScenario,
 }) {
   return (
     <div style={styles.panel}>
@@ -28,9 +28,9 @@ export default function Toolbar({
 
       {/* Domain info */}
       <section style={styles.section}>
-        <label style={styles.label}>Dominio</label>
+        <label style={styles.label}>Domain</label>
         <div style={styles.info}>
-          {grid.nx}×{grid.ny} celdas · {grid.dx}×{grid.dy} m
+          {grid.nx}×{grid.ny} cells · {grid.dx}×{grid.dy} m
         </div>
         {bbox && (
           <div style={styles.info}>
@@ -38,20 +38,21 @@ export default function Toolbar({
             [{bbox.east.toFixed(3)}°, {bbox.north.toFixed(3)}°]
           </div>
         )}
-        <button style={styles.btn} onClick={onNewDomain}>Cambiar dominio</button>
-        <button style={styles.saveBtn} onClick={onSaveBathy}>Guardar batimetría…</button>
+        <button style={styles.btn} onClick={onNewDomain}>Change domain</button>
+        <button style={styles.saveBtn} onClick={onSaveBathy}>Save bathymetry…</button>
+        <button style={styles.saveBtn} onClick={onSaveScenario}>Save scenario…</button>
       </section>
 
       {/* Layer selector */}
       <section style={styles.section}>
-        <label style={styles.label}>Capa activa</label>
+        <label style={styles.label}>Active layer</label>
         <div style={styles.btnGroup}>
           {['bathy', 'sizing'].map(l => (
             <button key={l}
               style={activeLayer === l ? styles.btnActive : styles.btn}
               onClick={() => setActiveLayer(l)}
             >
-              {l === 'bathy' ? 'Batimetría' : 'Resolución malla'}
+              {l === 'bathy' ? 'Bathymetry' : 'Mesh resolution'}
             </button>
           ))}
         </div>
@@ -60,7 +61,7 @@ export default function Toolbar({
       {/* Bathy tools */}
       {activeLayer === 'bathy' && (
         <section style={styles.section}>
-          <label style={styles.label}>Herramienta</label>
+          <label style={styles.label}>Tool</label>
           <div style={styles.btnGroup}>
             {BATHY_TOOLS.map(t => (
               <button key={t.id}
@@ -73,7 +74,7 @@ export default function Toolbar({
           </div>
           {bathyTool === 'flatten' && (
             <div style={{ marginTop: 6 }}>
-              <label style={styles.label}>Profundidad objetivo (m)</label>
+              <label style={styles.label}>Target depth (m)</label>
               <input type="number"
                 value={flattenTarget}
                 onChange={e => setFlattenTarget(parseFloat(e.target.value) || 0)}
@@ -87,7 +88,7 @@ export default function Toolbar({
       {/* Sizing */}
       {activeLayer === 'sizing' && (
         <section style={styles.section}>
-          <label style={styles.label}>Resolución de malla (m)</label>
+          <label style={styles.label}>Mesh resolution (m)</label>
           <input
             type="number" min={5} max={10000} step={5}
             value={sizingValue}
@@ -109,7 +110,7 @@ export default function Toolbar({
 
       {/* Brush radius */}
       <section style={styles.section}>
-        <label style={styles.label}>Radio del pincel: {brushRadius} celdas</label>
+        <label style={styles.label}>Brush radius: {brushRadius} cells</label>
         <input type="range" min={1} max={20} value={brushRadius}
           onChange={e => setBrushRadius(Number(e.target.value))}
           style={{ width: '100%' }}
@@ -123,19 +124,19 @@ export default function Toolbar({
             onChange={e => setShowSizing(e.target.checked)}
             style={{ marginRight: 6 }}
           />
-          Mostrar overlay resolución
+          Show resolution overlay
         </label>
       </section>
 
       {/* Sizing legend */}
       {showSizing && (
         <section style={styles.section}>
-          <label style={styles.label}>Leyenda resolución</label>
+          <label style={styles.label}>Resolution legend</label>
           {[
-            { color: '#dc3232', label: '≤ 25 m — Fino' },
-            { color: '#e6b400', label: '≤ 100 m — Medio' },
-            { color: '#32b432', label: '≤ 250 m — Refinado' },
-            { color: '#555',    label: '> 250 m — Grueso' },
+            { color: '#dc3232', label: '≤ 25 m — Fine' },
+            { color: '#e6b400', label: '≤ 100 m — Medium' },
+            { color: '#32b432', label: '≤ 250 m — Refined' },
+            { color: '#555',    label: '> 250 m — Coarse' },
           ].map(r => (
             <div key={r.label} style={styles.legendRow}>
               <span style={{ ...styles.legendDot, background: r.color }} />
@@ -145,7 +146,7 @@ export default function Toolbar({
         </section>
       )}
 
-      <button style={styles.resetBtn} onClick={onReset}>Restablecer batimetría</button>
+      <button style={styles.resetBtn} onClick={onReset}>Reset bathymetry</button>
     </div>
   );
 }

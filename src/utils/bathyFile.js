@@ -24,26 +24,26 @@ export function exportBathy(bathy, { nx, ny, dx, dy, bbox }) {
 // Parses an ArrayBuffer produced by exportBathy.
 // Returns { data: Float32Array, nx, ny, dx, dy, bbox } or throws on error.
 export function importBathy(buffer) {
-  if (buffer.byteLength < 4) throw new Error('Archivo .bay inválido (demasiado corto).');
+  if (buffer.byteLength < 4) throw new Error('Invalid .bay file (too short).');
 
   const view = new DataView(buffer);
   const headerLen = view.getUint32(0, true);
-  if (buffer.byteLength < 4 + headerLen) throw new Error('Archivo .bay truncado.');
+  if (buffer.byteLength < 4 + headerLen) throw new Error('Truncated .bay file.');
 
   const headerStr = new TextDecoder().decode(new Uint8Array(buffer, 4, headerLen));
   let meta;
   try { meta = JSON.parse(headerStr); } catch {
-    throw new Error('Cabecera .bay corrupta (JSON inválido).');
+    throw new Error('Corrupt .bay header (invalid JSON).');
   }
 
   const { version, nx, ny, dx, dy, bbox } = meta;
-  if (version !== MAGIC_VERSION) throw new Error(`Versión .bay no soportada: ${version}.`);
-  if (!nx || !ny) throw new Error('Metadata .bay incompleta (nx/ny).');
+  if (version !== MAGIC_VERSION) throw new Error(`Unsupported .bay version: ${version}.`);
+  if (!nx || !ny) throw new Error('Incomplete .bay metadata (nx/ny).');
 
   const expectedBytes = nx * ny * 4;
   const dataOffset = 4 + headerLen;
   if (buffer.byteLength - dataOffset < expectedBytes)
-    throw new Error(`Datos .bay incompletos: se esperaban ${expectedBytes} bytes, hay ${buffer.byteLength - dataOffset}.`);
+    throw new Error(`Incomplete .bay data: expected ${expectedBytes} bytes, found ${buffer.byteLength - dataOffset}.`);
 
   // Float32Array requires the byte offset to be a multiple of 4. dataOffset =
   // 4 + headerLen and headerLen is rarely a multiple of 4, so we always slice

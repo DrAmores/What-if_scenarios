@@ -4,7 +4,7 @@ import { bathyColor, sizingColor } from '../utils/colormap';
 const MAX_W = 960;
 const MAX_H = 680;
 
-export default function BathyCanvas({ bathy, sizing, showSizing, onBrush, nx, ny, tick, children, colorbar }) {
+export default function BathyCanvas({ bathy, sizing, showSizing, onBrush, nx, ny, tick, children, colorbar, baseCanvasRef }) {
   const canvasRef = useRef(null);
   const barRef    = useRef(null);
   const painting  = useRef(false);
@@ -119,7 +119,7 @@ export default function BathyCanvas({ bathy, sizing, showSizing, onBrush, nx, ny
     <div style={{ display: 'flex', alignItems: 'stretch', gap: 6 }}>
       <div style={{ position: 'relative', width: dispW, height: dispH }}>
       <canvas
-        ref={canvasRef}
+        ref={el => { canvasRef.current = el; if (baseCanvasRef) baseCanvasRef.current = el; }}
         width={nx} height={ny}
         style={{
           width: dispW, height: dispH,

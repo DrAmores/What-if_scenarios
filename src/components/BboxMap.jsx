@@ -85,7 +85,7 @@ export default function BboxMap({ bbox, onChange, height = 280 }) {
         setTimeout(() => map.invalidateSize(), 0);
         setReady(true);
       } catch (e) {
-        if (!cancelled) setLoadError(e.message || 'No se pudo cargar el mapa.');
+        if (!cancelled) setLoadError(e.message || 'Could not load the map.');
       }
     })();
 
@@ -124,9 +124,9 @@ export default function BboxMap({ bbox, onChange, height = 280 }) {
       <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
         <button type="button" onClick={startDrawing}
           style={drawing ? drawBtnActive : drawBtn}>
-          {drawing ? '✏️ Arrastra sobre el mapa…' : 'Dibujar rectángulo'}
+          {drawing ? '✏️ Drag on the map…' : 'Draw rectangle'}
         </button>
-        <button type="button" onClick={fitToRect} style={fitBtn}>Ajustar vista</button>
+        <button type="button" onClick={fitToRect} style={fitBtn}>Fit view</button>
       </div>
       <div
         ref={containerRef}
