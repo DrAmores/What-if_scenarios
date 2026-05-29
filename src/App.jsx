@@ -210,9 +210,7 @@ export default function App() {
               onCellClick={handleCellClick}
             />
           )}
-          {showSim && (
-            <WindArrow speed={windForcing.wind_speed} direction={windForcing.wind_direction} />
-          )}
+          <WindArrow speed={windForcing.wind_speed} direction={windForcing.wind_direction} />
           {showSim && tsHistory && selectedCell && (
             <TimeSeriesPanel
               history={tsHistory}
