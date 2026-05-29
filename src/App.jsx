@@ -9,6 +9,7 @@ import SimOverlay      from './components/SimOverlay';
 import SimColorbar     from './components/SimColorbar';
 import SimPanel        from './components/SimPanel';
 import WindArrow       from './components/WindArrow';
+import BoundaryArrows  from './components/BoundaryArrows';
 import TimeSeriesPanel, { appendHistory } from './components/TimeSeriesPanel';
 
 function fmtClock(s) {
@@ -258,6 +259,16 @@ export default function App() {
             />
           )}
           <WindArrow speed={windForcing.wind_speed} direction={windForcing.wind_direction} />
+          {currentForcing && (
+            <BoundaryArrows
+              dispW={dispW} dispH={dispH}
+              bnd_south={currentForcing.bnd_south}
+              bnd_north={currentForcing.bnd_north}
+              bnd_west={currentForcing.bnd_west}
+              bnd_east={currentForcing.bnd_east}
+              waveAngle={currentForcing.wave_angle}
+            />
+          )}
           {showSim && tsHistory && selectedCell && (
             <TimeSeriesPanel
               history={tsHistory}
