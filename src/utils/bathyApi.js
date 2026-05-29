@@ -10,9 +10,9 @@ export const BATHY_SERVICES = [
   },
   {
     id:    'gebco',
-    label: 'GEBCO Global (NOAA NCEI)',
+    label: 'GEBCO / DEM Global (NOAA NCEI)',
     proxy: '/gebco-wcs',
-    nativeResDeg: 15 / 3600,       // 15 arc-second ≈ 450 m
+    nativeResDeg: 15 / 3600,       // GEBCO 2022 base layer: 15 arc-second ≈ 450 m
   },
 ];
 

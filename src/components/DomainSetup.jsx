@@ -1,59 +1,49 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { PRESETS } from '../utils/presets';
 import { BATHY_SERVICES } from '../utils/bathyApi';
 import BboxMap from './BboxMap';
 
 const TABS = [
   { id: 'synthetic', label: 'Sintético' },
-  { id: 'upload',    label: 'Subir GEBCO' },
-  { id: 'api',       label: 'GEBCO API' },
+  { id: 'api',       label: 'Batimetría API' },
 ];
 
 const GRID_SIZES = [
-  { label: 'Pequeño (80×60)',     nx: 80,  ny: 60  },
-  { label: 'Medio (160×110)',     nx: 160, ny: 110 },
-  { label: 'Grande (400×280)',    nx: 400, ny: 280 },
+  { label: 'Pequeño (80×60)',       nx: 80,  ny: 60  },
+  { label: 'Medio (160×110)',       nx: 160, ny: 110 },
+  { label: 'Grande (400×280)',      nx: 400, ny: 280 },
   { label: 'Muy grande (700×500)', nx: 700, ny: 500 },
 ];
 
 export default function DomainSetup({ onLoad }) {
   const [tab, setTab] = useState('synthetic');
 
-  const [presetId,       setPresetId]      = useState('harbor_shelf');
-  const [lonSpan,        setLonSpan]       = useState(0.3);
-  const [latSpan,        setLatSpan]       = useState(0.2);
-  const [latCenter,      setLatCenter]     = useState(39.5);
-  const [gridIdx,        setGridIdx]       = useState(1);
-  const [harborWidthDeg, setHarborWidth]   = useState(0.15);  // harbor E-W extent (°), used by 'harbor'
-  const [harborLengthDeg,setHarborLength]  = useState(0.09);  // harbor N-S extent (°), used by 'harbor'
-  const [harborLengthM,  setHarborLengthM] = useState(600);   // harbor N-S extent in METRES, used by 'harbor_shelf'
-  const [harborWidthM,   setHarborWidthM]  = useState(400);   // harbor E-W extent in METRES, used by 'harbor_shelf'
-  const [shelfDepth,     setShelfDepth]    = useState(20);    // sea water depth (m)
-  const [harborDepth,    setHarborDepth]   = useState(5);     // harbor water depth (m)
+  const [presetId,        setPresetId]      = useState('harbor_shelf');
+  const [lonSpan,         setLonSpan]       = useState(0.3);
+  const [latSpan,         setLatSpan]       = useState(0.2);
+  const [latCenter,       setLatCenter]     = useState(39.5);
+  const [gridIdx,         setGridIdx]       = useState(1);
+  const [harborWidthDeg,  setHarborWidth]   = useState(0.15);
+  const [harborLengthDeg, setHarborLength]  = useState(0.09);
+  const [harborLengthM,   setHarborLengthM] = useState(600);
+  const [harborWidthM,    setHarborWidthM]  = useState(400);
+  const [shelfDepth,      setShelfDepth]    = useState(20);
+  const [harborDepth,     setHarborDepth]   = useState(5);
 
-  // Derived metres-per-cell for the current domain config (same formula as useGrid).
-  // Don't destructure nx/ny here — handleLoad already declares them inside its branches.
   const dy_m = (latSpan * 111320) / GRID_SIZES[gridIdx].ny;
   const dx_m = (lonSpan * 111320 * Math.cos(latCenter * Math.PI / 180)) / GRID_SIZES[gridIdx].nx;
   const domainLengthM = GRID_SIZES[gridIdx].ny * dy_m;
   const domainWidthM  = GRID_SIZES[gridIdx].nx * dx_m;
 
-  const fileRef = useRef(null);
-  const [uploadBbox, setUploadBbox] = useState({ west: 3.2478, south: 39.4036, east: 3.30, north: 39.4372 });
-  const [uploadIdx,  setUploadIdx]  = useState(1);
-
   const [apiBbox,    setApiBbox]    = useState({ west: 3.2478, south: 39.4036, east: 3.30, north: 39.4372 });
   const [apiIdx,     setApiIdx]     = useState(1);
-  const [serviceIdx, setServiceIdx] = useState(0); // 0 = EMODnet
+  const [serviceIdx, setServiceIdx] = useState(0);
 
-  const [forceOsmCoast, setForceOsmCoast] = useState(true); // OSM coastline mask (MVP)
+  const [forceOsmCoast, setForceOsmCoast] = useState(true);
 
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState('');
 
-  // Reconcile the raster with a sharp OSM coastline: the OSM land/sea mask is
-  // authoritative, depths come from the raster, the conflict band is filled by
-  // relaxation. Non-fatal: if Overpass fails, fall back to the raw raster.
   async function maybeApplyOsmMask(data, bbox, nx, ny) {
     if (!forceOsmCoast) return data;
     try {
@@ -78,8 +68,6 @@ export default function DomainSetup({ onLoad }) {
             harborLengthFrac: Math.min(0.8, harborLengthDeg / latSpan),
           };
         } else if (presetId === 'harbor_shelf') {
-          // For meteotsunami work the user specifies the harbor size in METRES
-          // so they can target the 1/4-wave resonance: λ_harbor = 4·L_port.
           const dy = (latSpan * 111320) / ny;
           const dx = (lonSpan * 111320 * Math.cos(latCenter * Math.PI / 180)) / nx;
           presetOptions = {
@@ -89,15 +77,6 @@ export default function DomainSetup({ onLoad }) {
           };
         }
         onLoad({ type: 'preset', presetId, nx, ny, lonSpan, latSpan, latCenter, presetOptions });
-      } else if (tab === 'upload') {
-        const file = fileRef.current?.files?.[0];
-        if (!file) throw new Error('Selecciona un archivo NetCDF.');
-        const { nx, ny } = GRID_SIZES[uploadIdx];
-        const buffer = await file.arrayBuffer();
-        const { parseGebcoNetCDF } = await import('../utils/bathyApi');
-        let data = await parseGebcoNetCDF(buffer, { ...uploadBbox, nx, ny });
-        data = await maybeApplyOsmMask(data, uploadBbox, nx, ny);
-        onLoad({ type: 'external', data, nx, ny, bbox: uploadBbox });
       } else {
         const { nx, ny } = GRID_SIZES[apiIdx];
         const { fetchBathymetry } = await import('../utils/bathyApi');
@@ -194,28 +173,6 @@ export default function DomainSetup({ onLoad }) {
           </div>
         )}
 
-        {tab === 'upload' && (
-          <div>
-            <p style={hint}>
-              Sube un recorte regional del NetCDF de GEBCO. Descárgalo desde{' '}
-              <a href="https://download.gebco.net" target="_blank" rel="noreferrer" style={{ color: '#7ecfff' }}>
-                download.gebco.net
-              </a>{' '}
-              (no subas el fichero global de 8 GB).
-            </p>
-            <Field label="Archivo NetCDF (.nc)">
-              <input ref={fileRef} type="file" accept=".nc" style={fileInput} />
-            </Field>
-            <Field label="Tamaño de rejilla de salida">
-              <GridSelect idx={uploadIdx} onChange={setUploadIdx} />
-            </Field>
-            <p style={{ ...hint, marginTop: 4 }}>Dibuja el área a recortar del archivo sobre el mapa, o ajusta las coordenadas:</p>
-            <BboxMap bbox={uploadBbox} onChange={setUploadBbox} />
-            <BboxFields bbox={uploadBbox} onChange={setUploadBbox} />
-            <OsmCoastToggle checked={forceOsmCoast} onChange={setForceOsmCoast} />
-          </div>
-        )}
-
         {tab === 'api' && (
           <div>
             <Field label="Servicio">
@@ -245,14 +202,9 @@ export default function DomainSetup({ onLoad }) {
   );
 }
 
-// Reusable grid size selector — uses index as value to avoid whitespace issues
 function GridSelect({ idx, onChange }) {
   return (
-    <select
-      value={idx}
-      onChange={e => onChange(Number(e.target.value))}
-      style={sel}
-    >
+    <select value={idx} onChange={e => onChange(Number(e.target.value))} style={sel}>
       {GRID_SIZES.map((g, i) => (
         <option key={i} value={i}>{g.label}</option>
       ))}
@@ -314,14 +266,13 @@ const modal = {
   background: '#1a1f2e', borderRadius: 10, padding: 28, width: 480, maxWidth: '95vw',
   border: '1px solid #2e3a50', color: '#dde', fontFamily: 'system-ui, sans-serif',
 };
-const title    = { margin: '0 0 18px', fontSize: 17, color: '#7ecfff' };
-const tabBar   = { display: 'flex', gap: 4, marginBottom: 18 };
-const tabBtn   = { flex: 1, background: '#2a3044', border: '1px solid #3a4060', color: '#aac', borderRadius: 5, padding: '6px 0', cursor: 'pointer', fontSize: 13 };
+const title     = { margin: '0 0 18px', fontSize: 17, color: '#7ecfff' };
+const tabBar    = { display: 'flex', gap: 4, marginBottom: 18 };
+const tabBtn    = { flex: 1, background: '#2a3044', border: '1px solid #3a4060', color: '#aac', borderRadius: 5, padding: '6px 0', cursor: 'pointer', fontSize: 13 };
 const tabActive = { ...tabBtn, background: '#1a4a7a', border: '1px solid #7ecfff', color: '#7ecfff' };
-const hint     = { fontSize: 12, color: '#7a9aaa', marginBottom: 10 };
+const hint      = { fontSize: 12, color: '#7a9aaa', marginBottom: 10 };
 const fieldLabel = { display: 'block', fontSize: 12, color: '#aac', marginBottom: 4 };
-const sel = { width: '100%', background: '#2a3044', border: '1px solid #3a4060', color: '#dde', borderRadius: 4, padding: '5px 8px', fontSize: 13 };
+const sel    = { width: '100%', background: '#2a3044', border: '1px solid #3a4060', color: '#dde', borderRadius: 4, padding: '5px 8px', fontSize: 13 };
 const numInp = { width: '100%', background: '#2a3044', border: '1px solid #3a4060', color: '#dde', borderRadius: 4, padding: '5px 8px', fontSize: 13, boxSizing: 'border-box' };
-const fileInput = { color: '#aac', fontSize: 13, width: '100%' };
 const errStyle  = { color: '#ff8888', fontSize: 12, marginTop: 10 };
-const loadBtn = { marginTop: 18, width: '100%', background: '#1a5a2a', border: '1px solid #3a9a4a', color: '#aaffbb', borderRadius: 6, padding: '9px', cursor: 'pointer', fontSize: 14, fontWeight: 600 };
+const loadBtn   = { marginTop: 18, width: '100%', background: '#1a5a2a', border: '1px solid #3a9a4a', color: '#aaffbb', borderRadius: 6, padding: '9px', cursor: 'pointer', fontSize: 14, fontWeight: 600 };

@@ -14,12 +14,13 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: path => path.replace(/^\/emodnet-wcs/, '/wcs'),
       },
-      // GEBCO global via NOAA NCEI — proxy needed for CORS.
-      // TODO: verify the correct current endpoint when the FastAPI backend is ready.
+      // NOAA NCEI global DEM mosaic (GEBCO 2022 + higher-res sources where available).
+      // GEBCO_Grid/MapServer no longer exists; DEM_global_mosaic/ImageServer responds
+      // correctly to WCS 1.0.0 and covers the full globe.
       '/gebco-wcs': {
         target: 'https://gis.ngdc.noaa.gov',
         changeOrigin: true,
-        rewrite: path => path.replace(/^\/gebco-wcs/, '/arcgis/services/GEBCO_Grid/MapServer/WCSServer'),
+        rewrite: path => path.replace(/^\/gebco-wcs/, '/arcgis/services/DEM_mosaics/DEM_global_mosaic/ImageServer/WCSServer'),
       },
     },
   },
