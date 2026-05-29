@@ -21,6 +21,11 @@ const R_B     = 1e-4;
 const NU_H    = 5.0;
 const H_MIN   = 0.05;
 const V_MAX   = 20.0;
+const FR_MAX  = 1.5;   // max Froude number for the face-velocity cap (wet/dry fronts)
+const LAND_WALL = 2.0; // bed elevation (m) above which a cell is permanent solid
+                       // land (never wets). Caps inundation to the real coastal
+                       // band (−0.5…+2 m) and stops a sub-metre surge from
+                       // spuriously "flooding" high ground and rendering as a wall.
 
 // ── state ─────────────────────────────────────────────────────────────────────
 let nx, ny, dx, dy;
@@ -187,6 +192,13 @@ function boundaryMeanDepth(side) {
   return cnt > 0 ? sum / cnt : 10;
 }
 
+// Total water depth at the face between cells a and b, matching the
+// 0.5*(H[a]+H[b]) average the continuity step uses. Floored at H_MIN so it can
+// safely sit in a flux denominator.
+function faceDepth(a, b) {
+  return Math.max(H_MIN, 0.5 * (Math.max(0, eta[a] - zb[a]) + Math.max(0, eta[b] - zb[b])));
+}
+
 // ── one timestep ──────────────────────────────────────────────────────────────
 function step() {
   const T_seconds = forcing.wave_period * 60;
@@ -224,7 +236,7 @@ function step() {
       if (i < nx - 1) {
         const kE = k + 1;
         const Hf = Math.max(eta[k], eta[kE]) - Math.max(zb[k], zb[kE]);
-        if (Hf < H_MIN) {
+        if (Hf < H_MIN || zb[k] >= LAND_WALL || zb[kE] >= LAND_WALL) {
           u[k] = 0;
         } else {
           const pgx  = -G * (eta[kE] - eta[k]) / dx;
@@ -236,8 +248,13 @@ function step() {
             diff += NU_H * (u[k + nx] - 2 * u[k] + u[k - nx]) / (dy * dy);
           const r = CD_B * Math.abs(u[k]) / Hf + R_B;
           u[k] = (u[k] + dt * (pgx + wind + diff)) / (1 + dt * r);
-          if (u[k] >  V_MAX) u[k] =  V_MAX;
-          if (u[k] < -V_MAX) u[k] = -V_MAX;
+          // Froude cap: on a thin overtopping layer the explicit pressure term can
+          // fling the velocity to V_MAX (20 m/s), which renders as a bogus "wall"
+          // along the coast/edges. Limit speed to FR_MAX·√(g·Hf) (still V_MAX in
+          // deep water, where √(g·Hf) ≳ V_MAX).
+          const cap = Math.min(V_MAX, FR_MAX * Math.sqrt(G * Hf));
+          if (u[k] >  cap) u[k] =  cap;
+          if (u[k] < -cap) u[k] = -cap;
         }
       } else {
         u[k] = 0; // east domain edge
@@ -247,7 +264,7 @@ function step() {
       if (j < ny - 1) {
         const kS = k + nx;
         const Hf = Math.max(eta[k], eta[kS]) - Math.max(zb[k], zb[kS]);
-        if (Hf < H_MIN) {
+        if (Hf < H_MIN || zb[k] >= LAND_WALL || zb[kS] >= LAND_WALL) {
           v[k] = 0;
         } else {
           const pgy  = -G * (eta[kS] - eta[k]) / dy;
@@ -259,8 +276,9 @@ function step() {
             diff += NU_H * (v[k + nx] - 2 * v[k] + v[k - nx]) / (dy * dy);
           const r = CD_B * Math.abs(v[k]) / Hf + R_B;
           v[k] = (v[k] + dt * (pgy + wind + diff)) / (1 + dt * r);
-          if (v[k] >  V_MAX) v[k] =  V_MAX;
-          if (v[k] < -V_MAX) v[k] = -V_MAX;
+          const cap = Math.min(V_MAX, FR_MAX * Math.sqrt(G * Hf));
+          if (v[k] >  cap) v[k] =  cap;
+          if (v[k] < -cap) v[k] = -cap;
         }
       } else {
         v[k] = 0; // outside south domain edge
@@ -315,16 +333,20 @@ function applyBoundaries(tideOn, tideEta, etaIB, A, omega, theta) {
   }
 }
 
-// Zero-gradient extrapolation for wall boundary η rows/columns
+// Zero-gradient extrapolation for wall boundary η rows/columns.
+// Skip land edge cells: copying the interior η onto a dry edge cell whose bed is
+// LOWER than the (clamped η = bed) of a high interior land cell would create a
+// column of spurious "water" rendered as a wall along the entire edge. Land edge
+// cells keep their own η (= bed), so H = 0 and the overlay masks them.
 function applyWallEta(side) {
   if (side === 'south') {
-    for (let i = 0; i < nx; i++) eta[(ny-1)*nx+i] = eta[(ny-2)*nx+i];
+    for (let i = 0; i < nx; i++) { const b = (ny-1)*nx+i; if (zb[b] >= 0) continue; eta[b] = eta[(ny-2)*nx+i]; }
   } else if (side === 'north') {
-    for (let i = 0; i < nx; i++) eta[i] = eta[nx+i];
+    for (let i = 0; i < nx; i++) { if (zb[i] >= 0) continue; eta[i] = eta[nx+i]; }
   } else if (side === 'west') {
-    for (let j = 0; j < ny; j++) eta[j*nx] = eta[j*nx+1];
+    for (let j = 0; j < ny; j++) { const b = j*nx; if (zb[b] >= 0) continue; eta[b] = eta[j*nx+1]; }
   } else {
-    for (let j = 0; j < ny; j++) eta[j*nx+nx-1] = eta[j*nx+nx-2];
+    for (let j = 0; j < ny; j++) { const b = j*nx+nx-1; if (zb[b] >= 0) continue; eta[b] = eta[j*nx+nx-2]; }
   }
 }
 
@@ -337,21 +359,25 @@ function applyMurOBC(side) {
   if (side === 'south') {
     for (let i = 0; i < nx; i++) {
       const ib = (ny-1)*nx+i, ii = (ny-2)*nx+i;
+      if (zb[ib] >= 0) continue;             // skip land boundary cells
       eta[ib] = etaPrev[ii] + murCoeff(ib, dn) * (eta[ii] - etaPrev[ib]);
     }
   } else if (side === 'north') {
     for (let i = 0; i < nx; i++) {
       const ib = i, ii = nx+i;
+      if (zb[ib] >= 0) continue;
       eta[ib] = etaPrev[ii] + murCoeff(ib, dn) * (eta[ii] - etaPrev[ib]);
     }
   } else if (side === 'west') {
     for (let j = 0; j < ny; j++) {
       const ib = j*nx, ii = j*nx+1;
+      if (zb[ib] >= 0) continue;
       eta[ib] = etaPrev[ii] + murCoeff(ib, dn) * (eta[ii] - etaPrev[ib]);
     }
   } else {
     for (let j = 0; j < ny; j++) {
       const ib = j*nx+nx-1, ii = j*nx+nx-2;
+      if (zb[ib] >= 0) continue;
       eta[ib] = etaPrev[ii] + murCoeff(ib, dn) * (eta[ii] - etaPrev[ib]);
     }
   }
@@ -390,12 +416,14 @@ function applySponge(side, tideOn, A, omega, theta) {
       else if (side === 'west')  k = s * nx + d;
       else                       k = s * nx + (nx - 1 - d);
 
+      if (zb[k] >= 0) continue;   // never relax land cells
+
       let te = 0, tu = 0, tv = 0;
       if (isForced) {
         te = tideOn ? A * Math.sin(omega * (simTime - delay)) : 0;
-        // Use mean boundary depth for velocity so shallow coastal sponge cells
-        // don't generate enormous vf = √(g/h_local) targets.
-        const wv = waveVelocity(side, te, h_bnd, theta);
+        // Velocity target from the LOCAL depth: u = √(g/h_local)·η gives a flux
+        // h_local·u = √(g·h_local)·η = c·η consistent with the cell's own depth.
+        const wv = waveVelocity(side, te, -zb[k], theta);
         tu = wv.u; tv = wv.v;
       }
 
@@ -406,44 +434,54 @@ function applySponge(side, tideOn, A, omega, theta) {
   }
 }
 
-// Prescribe η (and the adjacent face velocity) at a forced boundary.
+// Prescribe η and the adjacent normal-face velocity at a forced boundary.
+//
+// The normal velocity is set to deliver the physical incoming flux
+//   q = c·η·cosθ   with   c = √(g·h_local)
+// through the *same* face the continuity step integrates, i.e. dividing by the
+// continuity face depth Hf = ½(H_bnd + H_inner). Prescribing the velocity from a
+// (basin-mean) depth instead let a shallow boundary cell next to a deep interior
+// cell inject H_inner·√(g/h)·η ≫ c·η of spurious mass. The tangential component
+// keeps the √(g/h_local)·η·sinθ form (it crosses no boundary face). On flat
+// bathymetry Hf ≈ h_local and this reduces to the previous waveVelocity() form.
 function forceBoundaryEta(side, bndEta, theta) {
-  // Use mean boundary depth for wave velocity — prevents huge vf=√(g/h_local)
-  // at shallow coastal cells that would create unphysical velocity targets.
-  const h_bnd = boundaryMeanDepth(side);
-  const wv0   = waveVelocity(side, bndEta, h_bnd, theta);
+  const th = theta * Math.PI / 180, ct = Math.cos(th), st = Math.sin(th);
 
   if (side === 'south') {
     for (let i = 0; i < nx; i++) {
-      const k = (ny-1)*nx+i;
+      const k = (ny-1)*nx+i, ki = (ny-2)*nx+i;
       if (zb[k] >= 0) continue;
+      const h = -zb[k], vf = Math.sqrt(G / Math.max(h, 0.1));
       eta[k] = bndEta;
-      u[k]             = wv0.u;
-      v[(ny-2)*nx+i]   = wv0.v;
+      v[ki]  = -Math.sqrt(G * h) * bndEta * ct / faceDepth(k, ki); // inward = northward (−v)
+      u[k]   =  vf * bndEta * st;                                  // tangential
     }
   } else if (side === 'north') {
     for (let i = 0; i < nx; i++) {
-      const k = i;
+      const k = i, ki = nx + i;
       if (zb[k] >= 0) continue;
+      const h = -zb[k], vf = Math.sqrt(G / Math.max(h, 0.1));
       eta[k] = bndEta;
-      u[k] = wv0.u;
-      v[i] = wv0.v;
+      v[i]   =  Math.sqrt(G * h) * bndEta * ct / faceDepth(k, ki); // inward = southward (+v)
+      u[k]   =  vf * bndEta * st;
     }
   } else if (side === 'west') {
     for (let j = 0; j < ny; j++) {
-      const k = j*nx;
+      const k = j*nx, ki = j*nx + 1;
       if (zb[k] >= 0) continue;
+      const h = -zb[k], vf = Math.sqrt(G / Math.max(h, 0.1));
       eta[k] = bndEta;
-      u[k] = wv0.u;
-      v[k] = wv0.v;
+      u[k]   =  Math.sqrt(G * h) * bndEta * ct / faceDepth(k, ki); // inward = eastward (+u)
+      v[k]   = -vf * bndEta * st;
     }
   } else { // east
     for (let j = 0; j < ny; j++) {
-      const k = j*nx+nx-1;
+      const k = j*nx+nx-1, ki = j*nx+nx-2;
       if (zb[k] >= 0) continue;
-      eta[k]           = bndEta;
-      u[j*nx+nx-2]     = wv0.u;
-      v[k]             = wv0.v;
+      const h = -zb[k], vf = Math.sqrt(G / Math.max(h, 0.1));
+      eta[k] = bndEta;
+      u[ki]  = -Math.sqrt(G * h) * bndEta * ct / faceDepth(k, ki); // inward = westward (−u)
+      v[k]   = -vf * bndEta * st;
     }
   }
 }
