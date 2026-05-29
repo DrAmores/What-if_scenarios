@@ -45,8 +45,24 @@ export default function DomainSetup({ onLoad }) {
   const [apiIdx,     setApiIdx]     = useState(1);
   const [serviceIdx, setServiceIdx] = useState(0); // 0 = EMODnet
 
+  const [forceOsmCoast, setForceOsmCoast] = useState(true); // OSM coastline mask (MVP)
+
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState('');
+
+  // Reconcile the raster with a sharp OSM coastline: the OSM land/sea mask is
+  // authoritative, depths come from the raster, the conflict band is filled by
+  // relaxation. Non-fatal: if Overpass fails, fall back to the raw raster.
+  async function maybeApplyOsmMask(data, bbox, nx, ny) {
+    if (!forceOsmCoast) return data;
+    try {
+      const { applyOsmCoastlineMask } = await import('../utils/osmCoastline');
+      return await applyOsmCoastlineMask(data, { bbox, nx, ny, hDefault: shelfDepth });
+    } catch (e) {
+      console.warn('OSM coastline mask failed, using raw bathymetry:', e);
+      return data;
+    }
+  }
 
   async function handleLoad() {
     setError('');
@@ -78,13 +94,15 @@ export default function DomainSetup({ onLoad }) {
         const { nx, ny } = GRID_SIZES[uploadIdx];
         const buffer = await file.arrayBuffer();
         const { parseGebcoNetCDF } = await import('../utils/bathyApi');
-        const data = await parseGebcoNetCDF(buffer, { ...uploadBbox, nx, ny });
+        let data = await parseGebcoNetCDF(buffer, { ...uploadBbox, nx, ny });
+        data = await maybeApplyOsmMask(data, uploadBbox, nx, ny);
         onLoad({ type: 'external', data, nx, ny, bbox: uploadBbox });
       } else {
         const { nx, ny } = GRID_SIZES[apiIdx];
         const { fetchBathymetry } = await import('../utils/bathyApi');
         const serviceId = BATHY_SERVICES[serviceIdx].id;
-        const data = await fetchBathymetry(serviceId, { ...apiBbox, nx, ny });
+        let data = await fetchBathymetry(serviceId, { ...apiBbox, nx, ny });
+        data = await maybeApplyOsmMask(data, apiBbox, nx, ny);
         onLoad({ type: 'external', data, nx, ny, bbox: apiBbox });
       }
     } catch (e) {
@@ -192,6 +210,7 @@ export default function DomainSetup({ onLoad }) {
             </Field>
             <p style={{ ...hint, marginTop: 4 }}>Bounding box a recortar del archivo:</p>
             <BboxFields bbox={uploadBbox} onChange={setUploadBbox} />
+            <OsmCoastToggle checked={forceOsmCoast} onChange={setForceOsmCoast} />
           </div>
         )}
 
@@ -208,6 +227,7 @@ export default function DomainSetup({ onLoad }) {
               <GridSelect idx={apiIdx} onChange={setApiIdx} />
             </Field>
             <BboxFields bbox={apiBbox} onChange={setApiBbox} />
+            <OsmCoastToggle checked={forceOsmCoast} onChange={setForceOsmCoast} />
           </div>
         )}
 
@@ -246,6 +266,16 @@ function BboxFields({ bbox, onChange }) {
         </Field>
       ))}
     </div>
+  );
+}
+
+function OsmCoastToggle({ checked, onChange }) {
+  return (
+    <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: '#aac', cursor: 'pointer' }}>
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
+      Forzar línea de costa OSM
+      <span style={{ ...hint, margin: 0 }}>(costa nítida OSM + profundidades del ráster)</span>
+    </label>
   );
 }
 
