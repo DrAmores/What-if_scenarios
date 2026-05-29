@@ -393,8 +393,9 @@ function applySponge(side, tideOn, A, omega, theta) {
       let te = 0, tu = 0, tv = 0;
       if (isForced) {
         te = tideOn ? A * Math.sin(omega * (simTime - delay)) : 0;
-        const h  = Math.max(0.1, -zb[k]);
-        const wv = waveVelocity(side, te, h, theta);
+        // Use mean boundary depth for velocity so shallow coastal sponge cells
+        // don't generate enormous vf = √(g/h_local) targets.
+        const wv = waveVelocity(side, te, h_bnd, theta);
         tu = wv.u; tv = wv.v;
       }
 
@@ -407,45 +408,42 @@ function applySponge(side, tideOn, A, omega, theta) {
 
 // Prescribe η (and the adjacent face velocity) at a forced boundary.
 function forceBoundaryEta(side, bndEta, theta) {
+  // Use mean boundary depth for wave velocity — prevents huge vf=√(g/h_local)
+  // at shallow coastal cells that would create unphysical velocity targets.
+  const h_bnd = boundaryMeanDepth(side);
+  const wv0   = waveVelocity(side, bndEta, h_bnd, theta);
+
   if (side === 'south') {
     for (let i = 0; i < nx; i++) {
       const k = (ny-1)*nx+i;
       if (zb[k] >= 0) continue;
       eta[k] = bndEta;
-      const h  = Math.max(0.1, -zb[k]);
-      const wv = waveVelocity(side, bndEta, h, theta);
-      u[k] = wv.u;
-      v[(ny-2)*nx+i] = wv.v; // face between ny-2 and ny-1
+      u[k]             = wv0.u;
+      v[(ny-2)*nx+i]   = wv0.v;
     }
   } else if (side === 'north') {
     for (let i = 0; i < nx; i++) {
       const k = i;
       if (zb[k] >= 0) continue;
       eta[k] = bndEta;
-      const h  = Math.max(0.1, -zb[k]);
-      const wv = waveVelocity(side, bndEta, h, theta);
-      u[k] = wv.u;
-      v[i] = wv.v; // face between j=0 and j=1
+      u[k] = wv0.u;
+      v[i] = wv0.v;
     }
   } else if (side === 'west') {
     for (let j = 0; j < ny; j++) {
       const k = j*nx;
       if (zb[k] >= 0) continue;
       eta[k] = bndEta;
-      const h  = Math.max(0.1, -zb[k]);
-      const wv = waveVelocity(side, bndEta, h, theta);
-      u[k] = wv.u; // face between i=0 and i=1
-      v[k] = wv.v;
+      u[k] = wv0.u;
+      v[k] = wv0.v;
     }
   } else { // east
     for (let j = 0; j < ny; j++) {
       const k = j*nx+nx-1;
       if (zb[k] >= 0) continue;
-      eta[k] = bndEta;
-      const h  = Math.max(0.1, -zb[k]);
-      const wv = waveVelocity(side, bndEta, h, theta);
-      u[j*nx+nx-2] = wv.u; // face between nx-2 and nx-1
-      v[k] = wv.v;
+      eta[k]           = bndEta;
+      u[j*nx+nx-2]     = wv0.u;
+      v[k]             = wv0.v;
     }
   }
 }
