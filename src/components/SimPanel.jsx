@@ -324,8 +324,8 @@ export default function SimPanel({
 
 function Section({ label, children }) {
   return (
-    <div style={{ marginBottom: 14 }}>
-      <div style={{ fontSize: 11, color: '#7ecfff', marginBottom: 6, fontWeight: 600 }}>{label}</div>
+    <div style={{ marginBottom: 16 }}>
+      <div style={{ fontSize: 10, color: 'var(--accent)', marginBottom: 8, fontWeight: 600, letterSpacing: '0.9px', textTransform: 'uppercase' }}>{label}</div>
       {children}
     </div>
   );
@@ -333,8 +333,8 @@ function Section({ label, children }) {
 
 function Slider({ label, value, min, max, step, onChange }) {
   return (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ fontSize: 11, color: '#aac', marginBottom: 3 }}>{label}</div>
+    <div style={{ marginBottom: 9 }}>
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 3 }}>{label}</div>
       <input type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(Number(e.target.value))} style={{ width: '100%' }} />
     </div>
@@ -343,41 +343,41 @@ function Slider({ label, value, min, max, step, onChange }) {
 
 function DerivedRow({ label, value }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}>
-      <span style={{ color: '#7ecfff' }}>{label}</span>
-      <span style={{ color: '#dde', fontFamily: 'monospace' }}>{value}</span>
+    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 5 }}>
+      <span style={{ color: 'var(--text-muted)' }}>{label}</span>
+      <span style={{ color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>{value}</span>
     </div>
   );
 }
 
 const styles = {
   panel: {
-    width: 240, minWidth: 240,
-    background: '#1a1f2e', color: '#dde',
-    padding: '14px 12px',
+    width: 248, minWidth: 248,
+    background: 'var(--surface)', color: 'var(--text)',
+    padding: '16px 14px',
     display: 'flex', flexDirection: 'column',
     overflowY: 'auto',
-    fontFamily: 'system-ui, sans-serif', fontSize: 13,
-    borderLeft: '1px solid #2a3044',
+    fontSize: 13,
+    borderLeft: '1px solid var(--border)',
   },
-  title:     { margin: '0 0 12px', fontSize: 14, color: '#7ecfff' },
-  timeBox:   { background: '#0d1117', borderRadius: 6, padding: '8px 10px', marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 2 },
-  timeLabel: { fontSize: 10, color: '#556', textTransform: 'uppercase', letterSpacing: 1 },
-  timeValue: { fontSize: 18, fontFamily: 'monospace', color: '#7ecfff' },
-  warnBox:   { background: '#2a1a0a', border: '1px solid #8a5010', color: '#ffcc88', borderRadius: 4, padding: '6px 8px', fontSize: 11, marginBottom: 10 },
-  btnRow:    { display: 'flex', gap: 6, marginBottom: 12 },
-  btnGreen:  { flex:1, background:'#1a5a2a', border:'1px solid #3a9a4a', color:'#aaffbb', borderRadius:4, padding:'5px 4px', cursor:'pointer', fontSize:12 },
-  btnYellow: { flex:1, background:'#4a3a0a', border:'1px solid #8a6a1a', color:'#ffdd88', borderRadius:4, padding:'5px 4px', cursor:'pointer', fontSize:12 },
-  btnRed:    { flex:1, background:'#3a1a1a', border:'1px solid #7a3030', color:'#ffaaaa', borderRadius:4, padding:'5px 4px', cursor:'pointer', fontSize:12 },
-  hr:        { border:'none', borderTop:'1px solid #2a3044', margin:'4px 0 12px' },
-  hint:      { fontSize: 10, color: '#556', margin: '2px 0 4px', lineHeight: 1.4 },
-  hint2:     { fontSize: 11, color: '#aac', marginBottom: 3 },
-  select:    { width: '100%', background: '#0d1117', color: '#aac', border: '1px solid #2a3044', borderRadius: 4, padding: '4px 6px', fontSize: 11, marginBottom: 4 },
-  numInput:  { width: '100%', background: '#0d1117', color: '#dde', border: '1px solid #2a3044', borderRadius: 4, padding: '4px 6px', fontSize: 12, fontFamily: 'monospace', boxSizing: 'border-box' },
-  checkRow:  { display: 'flex', alignItems: 'center', fontSize: 11, color: '#aac', marginBottom: 6, cursor: 'pointer' },
-  derivedBox:{ background: '#0d1117', border: '1px solid #2a3044', borderRadius: 5, padding: '8px 10px', marginTop: 6 },
-  resBtn:    { width: '100%', marginTop: 6, background: '#1a3a5a', border: '1px solid #3a7ab0', color: '#aaddff', borderRadius: 4, padding: '5px 6px', cursor: 'pointer', fontSize: 11, fontWeight: 600 },
-  bndLabel:  { fontSize: 13, color: '#7ecfff', fontWeight: 600, textAlign: 'center' },
-  bndLegend: { marginTop: 8, fontSize: 10, color: '#556', lineHeight: 1.8 },
-  bndTag:    { color: '#aac', fontWeight: 600, marginRight: 4 },
+  title:     { margin: '0 0 14px', fontSize: 13, fontWeight: 700, letterSpacing: '0.4px', color: 'var(--text-muted)', textTransform: 'uppercase' },
+  timeBox:   { background: 'var(--bg-1)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '10px 12px', marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 3 },
+  timeLabel: { fontSize: 9.5, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: 1.2, fontWeight: 600 },
+  timeValue: { fontSize: 21, fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--accent)', letterSpacing: '0.5px' },
+  warnBox:   { background: 'var(--warn-bg)', border: '1px solid var(--warn-border)', color: 'var(--warn)', borderRadius: 'var(--r-sm)', padding: '7px 9px', fontSize: 11, marginBottom: 10, lineHeight: 1.4 },
+  btnRow:    { display: 'flex', gap: 6, marginBottom: 14 },
+  btnGreen:  { flex:1, background:'var(--ok-bg)', border:'1px solid var(--ok-border)', color:'var(--ok)', borderRadius:'var(--r-sm)', padding:'7px 4px', cursor:'pointer', fontSize:12, fontWeight:600, fontFamily:'inherit' },
+  btnYellow: { flex:1, background:'var(--warn-bg)', border:'1px solid var(--warn-border)', color:'var(--warn)', borderRadius:'var(--r-sm)', padding:'7px 4px', cursor:'pointer', fontSize:12, fontWeight:600, fontFamily:'inherit' },
+  btnRed:    { flex:1, background:'var(--danger-bg)', border:'1px solid var(--danger-border)', color:'var(--danger)', borderRadius:'var(--r-sm)', padding:'7px 4px', cursor:'pointer', fontSize:12, fontWeight:600, fontFamily:'inherit' },
+  hr:        { border:'none', borderTop:'1px solid var(--border)', margin:'2px 0 14px' },
+  hint:      { fontSize: 10, color: 'var(--text-faint)', margin: '2px 0 4px', lineHeight: 1.45 },
+  hint2:     { fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 },
+  select:    { width: '100%', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border-strong)', borderRadius: 'var(--r-sm)', padding: '6px 8px', fontSize: 12, marginBottom: 4, fontFamily: 'inherit' },
+  numInput:  { width: '100%', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border-strong)', borderRadius: 'var(--r-sm)', padding: '6px 8px', fontSize: 12, fontFamily: 'var(--font-mono)', boxSizing: 'border-box' },
+  checkRow:  { display: 'flex', alignItems: 'center', fontSize: 11, color: 'var(--text-muted)', marginBottom: 6, cursor: 'pointer' },
+  derivedBox:{ background: 'var(--bg-1)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '9px 11px', marginTop: 6 },
+  resBtn:    { width: '100%', marginTop: 7, background: 'var(--accent-deep)', border: '1px solid var(--accent-strong)', color: 'var(--accent)', borderRadius: 'var(--r-sm)', padding: '6px', cursor: 'pointer', fontSize: 11, fontWeight: 600, fontFamily: 'inherit' },
+  bndLabel:  { fontSize: 13, color: 'var(--accent)', fontWeight: 700, textAlign: 'center', fontFamily: 'var(--font-mono)' },
+  bndLegend: { marginTop: 10, fontSize: 10, color: 'var(--text-faint)', lineHeight: 1.9 },
+  bndTag:    { color: 'var(--text-muted)', fontWeight: 600, marginRight: 4 },
 };

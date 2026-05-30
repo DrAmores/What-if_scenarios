@@ -218,7 +218,7 @@ export default function App() {
   }, [grid, bbox, bathy, sizing, currentForcing]);
 
   return (
-    <div style={{ display: 'flex', height: '100vh', background: '#0d1117', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
       {showSetup && <DomainSetup onLoad={handleDomainLoad} />}
       {showWelcome && (
         <WelcomeModal
@@ -227,6 +227,25 @@ export default function App() {
         />
       )}
 
+      <header className="app-header">
+        <span className="app-header__mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M2 13c2.2 0 2.2-2 4.4-2s2.2 2 4.4 2 2.2-2 4.4-2 2.2 2 4.4 2"
+              stroke="#5cc6e0" strokeWidth="1.7" strokeLinecap="round" />
+            <path d="M2 18c2.2 0 2.2-2 4.4-2s2.2 2 4.4 2 2.2-2 4.4-2 2.2 2 4.4 2"
+              stroke="#2f88a3" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+        </span>
+        <div className="app-header__titles">
+          <span className="app-header__title">Bay <b>Sandbox</b></span>
+          <span className="app-header__subtitle">What-if coastal explorer</span>
+        </div>
+        <span className="app-header__spacer" />
+        <span className="app-header__meta">{grid.nx}×{grid.ny} · {grid.dx}×{grid.dy} m</span>
+        <button className="btn btn--ghost" onClick={() => setShowWelcome(true)}>How to use</button>
+      </header>
+
+      <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
       <Toolbar
         onHelp={() => setShowWelcome(true)}
         activeLayer={activeLayer} setActiveLayer={setActiveLayer}
@@ -244,9 +263,15 @@ export default function App() {
 
       <div style={{
         flex: 1, display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12,
+        alignItems: 'center', justifyContent: 'center', gap: 14, padding: 20,
         overflow: 'auto',
       }}>
+        <div className="stage">
+          <div className="stage__caption">
+            <span className="dot" />
+            <span>{showSim ? 'Live simulation' : 'Bathymetry & mesh editor'}</span>
+          </div>
+          <div className="stage__frame">
         <BathyCanvas
           bathy={bathy} sizing={sizing}
           showSizing={showSizing && !showSim}
@@ -296,14 +321,16 @@ export default function App() {
             />
           )}
         </BathyCanvas>
+          </div>
 
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
-          {showSim && (
-            recorder.recording
-              ? <button onClick={recorder.stop} style={recStopBtn}>■ Stop recording</button>
-              : <button onClick={recorder.start} style={recBtn}>● Record movie</button>
-          )}
-          <button onClick={handleSendToSchism} style={sendBtn}>Send to SCHISM →</button>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {showSim && (
+              recorder.recording
+                ? <button className="btn" style={{ background: 'var(--danger)', color: '#fff', borderColor: 'var(--danger)' }} onClick={recorder.stop}>■ Stop recording</button>
+                : <button className="btn btn--danger" onClick={recorder.start}>● Record movie</button>
+            )}
+            <button className="btn btn--ok" onClick={handleSendToSchism}>Send to SCHISM →</button>
+          </div>
         </div>
       </div>
 
@@ -326,20 +353,7 @@ export default function App() {
         geometry={geometry}
         grid={grid}
       />
+      </div>
     </div>
   );
 }
-
-const sendBtn = {
-  background: '#1a5a2a', border: '1px solid #3a9a4a',
-  color: '#aaffbb', borderRadius: 6,
-  padding: '8px 24px', cursor: 'pointer', fontSize: 13, fontWeight: 600,
-};
-const recBtn = {
-  background: '#3a1a1a', border: '1px solid #aa4040',
-  color: '#ff9999', borderRadius: 6,
-  padding: '8px 18px', cursor: 'pointer', fontSize: 13, fontWeight: 600,
-};
-const recStopBtn = {
-  ...recBtn, background: '#aa2020', color: '#fff', border: '1px solid #ff6060',
-};

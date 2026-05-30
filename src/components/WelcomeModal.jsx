@@ -85,43 +85,45 @@ export default function WelcomeModal({ onClose, onDontShowAgain }) {
 }
 
 const overlay = {
-  position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)',
+  position: 'fixed', inset: 0, background: 'rgba(5,10,16,0.86)',
+  backdropFilter: 'blur(4px)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200,
-  fontFamily: 'system-ui, sans-serif', padding: 16,
+  fontFamily: 'var(--font-sans)', padding: 16,
 };
 const card = {
-  background: '#161b27', color: '#dde',
-  border: '1px solid #2a3550', borderRadius: 10,
-  width: 'min(620px, 96vw)', maxHeight: '90vh', overflowY: 'auto',
-  padding: '24px 26px', boxShadow: '0 12px 40px rgba(0,0,0,0.6)',
+  background: 'linear-gradient(180deg, var(--surface), var(--bg-1))', color: 'var(--text)',
+  border: '1px solid var(--border-strong)', borderRadius: 'var(--r-lg)',
+  width: 'min(640px, 96vw)', maxHeight: '90vh', overflowY: 'auto',
+  padding: '28px 30px', boxShadow: 'var(--shadow-3)',
 };
-const h1   = { margin: '0 0 8px', fontSize: 22, color: '#7ecfff' };
-const lead = { margin: '0 0 18px', fontSize: 13.5, lineHeight: 1.55, color: '#bcc6dd' };
-const list = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 14 };
-const item = { display: 'flex', gap: 12, alignItems: 'flex-start' };
+const h1   = { margin: '0 0 8px', fontSize: 23, fontWeight: 700, color: 'var(--text)', letterSpacing: '0.2px' };
+const lead = { margin: '0 0 20px', fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-muted)' };
+const list = { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 15 };
+const item = { display: 'flex', gap: 13, alignItems: 'flex-start' };
 const badge = {
   flexShrink: 0, width: 26, height: 26, borderRadius: '50%',
-  background: '#1a4a7a', color: '#7ecfff', border: '1px solid #7ecfff',
+  background: 'var(--accent-tint)', color: 'var(--accent)', border: '1px solid var(--accent-line)',
   display: 'flex', alignItems: 'center', justifyContent: 'center',
-  fontSize: 13, fontWeight: 700,
+  fontSize: 13, fontWeight: 700, fontFamily: 'var(--font-mono)',
 };
-const itemTitle = { fontSize: 14, fontWeight: 600, color: '#e6ecff', marginBottom: 3 };
-const itemBody  = { fontSize: 12.5, lineHeight: 1.5, color: '#9aa6c2' };
+const itemTitle = { fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 3 };
+const itemBody  = { fontSize: 12.5, lineHeight: 1.55, color: 'var(--text-muted)' };
 const future = {
-  margin: '18px 0 0', fontSize: 12.5, lineHeight: 1.5, color: '#cdbb88',
-  background: '#241f14', border: '1px solid #5a4a24', borderRadius: 6, padding: '10px 12px',
+  margin: '20px 0 0', fontSize: 12.5, lineHeight: 1.55, color: 'var(--warn)',
+  background: 'var(--warn-bg)', border: '1px solid var(--warn-border)', borderRadius: 'var(--r-md)', padding: '11px 13px',
 };
-const futureTitle = { fontSize: 13, fontWeight: 700, color: '#e6c86a', marginBottom: 4 };
+const futureTitle = { fontSize: 13, fontWeight: 700, color: 'var(--warn)', marginBottom: 4 };
 const tip = {
-  margin: '14px 0 16px', fontSize: 12, color: '#7f8aa6',
-  background: '#1d2333', border: '1px solid #2a3550', borderRadius: 6, padding: '8px 10px',
+  margin: '14px 0 18px', fontSize: 12, color: 'var(--text-faint)',
+  background: 'var(--bg-1)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: '9px 11px',
 };
 const actions = { display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' };
 const ghostBtn = {
-  background: 'transparent', border: '1px solid #3a4060', color: '#9aa6c2',
-  borderRadius: 6, padding: '8px 16px', cursor: 'pointer', fontSize: 12.5,
+  background: 'transparent', border: '1px solid var(--border-strong)', color: 'var(--text-muted)',
+  borderRadius: 'var(--r-sm)', padding: '9px 18px', cursor: 'pointer', fontSize: 12.5, fontFamily: 'inherit', fontWeight: 500,
 };
 const primaryBtn = {
-  background: '#1a5a2a', border: '1px solid #3a9a4a', color: '#aaffbb',
-  borderRadius: 6, padding: '8px 22px', cursor: 'pointer', fontSize: 13, fontWeight: 600,
+  background: 'var(--accent-deep)', border: '1px solid var(--accent-strong)', color: 'var(--accent)',
+  borderRadius: 'var(--r-sm)', padding: '9px 24px', cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: 'inherit',
 };
+

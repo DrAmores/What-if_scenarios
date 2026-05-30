@@ -264,8 +264,12 @@ export default function DomainSetup({ onLoad }) {
 
         {error && <p style={errStyle}>{error}</p>}
 
-        <button style={loadBtn} onClick={handleLoad} disabled={loading}>
-          {loading ? 'Loading…' : 'Load domain →'}
+        <button
+          style={{ ...loadBtn, opacity: loading ? 0.75 : 1, cursor: loading ? 'wait' : 'pointer' }}
+          onClick={handleLoad}
+          disabled={loading}
+        >
+          {loading ? <><span className="spin" />&nbsp; Loading…</> : 'Load domain →'}
         </button>
       </div>
     </div>
@@ -297,7 +301,7 @@ function BboxFields({ bbox, onChange }) {
 
 function OsmCoastToggle({ checked, onChange }) {
   return (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: '#aac', cursor: 'pointer' }}>
+    <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: 'var(--text-muted)', cursor: 'pointer' }}>
       <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
       Enforce OSM coastline
       <span style={{ ...hint, margin: 0 }}>(sharp OSM coastline + raster depths)</span>
@@ -329,23 +333,27 @@ function NumInput({ value, min, max, step, onChange }) {
 }
 
 const overlay = {
-  position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
+  position: 'fixed', inset: 0, background: 'rgba(5,10,16,0.74)',
+  backdropFilter: 'blur(3px)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100,
+  padding: 16,
 };
 const modal = {
-  background: '#1a1f2e', borderRadius: 10, padding: 28, width: 480, maxWidth: '95vw',
-  border: '1px solid #2e3a50', color: '#dde', fontFamily: 'system-ui, sans-serif',
+  background: 'linear-gradient(180deg, var(--surface), var(--bg-1))',
+  borderRadius: 'var(--r-lg)', padding: 26, width: 500, maxWidth: '95vw', maxHeight: '92vh', overflowY: 'auto',
+  border: '1px solid var(--border-strong)', color: 'var(--text)', fontFamily: 'var(--font-sans)',
+  boxShadow: 'var(--shadow-3)',
 };
-const title     = { margin: '0 0 18px', fontSize: 17, color: '#7ecfff' };
-const tabBar    = { display: 'flex', gap: 4, marginBottom: 18 };
-const tabBtn    = { flex: 1, background: '#2a3044', border: '1px solid #3a4060', color: '#aac', borderRadius: 5, padding: '6px 0', cursor: 'pointer', fontSize: 13 };
-const tabActive = { ...tabBtn, background: '#1a4a7a', border: '1px solid #7ecfff', color: '#7ecfff' };
-const hint      = { fontSize: 12, color: '#7a9aaa', marginBottom: 10 };
-const fieldLabel = { display: 'block', fontSize: 12, color: '#aac', marginBottom: 4 };
-const sel    = { width: '100%', background: '#2a3044', border: '1px solid #3a4060', color: '#dde', borderRadius: 4, padding: '5px 8px', fontSize: 13 };
-const numInp = { width: '100%', background: '#2a3044', border: '1px solid #3a4060', color: '#dde', borderRadius: 4, padding: '5px 8px', fontSize: 13, boxSizing: 'border-box' };
-const errStyle  = { color: '#ff8888', fontSize: 12, marginTop: 10 };
-const loadBtn   = { marginTop: 18, width: '100%', background: '#1a5a2a', border: '1px solid #3a9a4a', color: '#aaffbb', borderRadius: 6, padding: '9px', cursor: 'pointer', fontSize: 14, fontWeight: 600 };
-const fileInput = { color: '#aac', fontSize: 13, width: '100%' };
-const metaBox   = { background: '#0d1117', border: '1px solid #2a3044', borderRadius: 4, padding: '8px 10px', fontSize: 11, color: '#aac', lineHeight: 1.7, marginTop: 6 };
-const metaKey   = { color: '#7ecfff', marginRight: 6 };
+const title     = { margin: '0 0 18px', fontSize: 16, fontWeight: 700, color: 'var(--text)', letterSpacing: '0.2px' };
+const tabBar    = { display: 'flex', gap: 3, marginBottom: 18, background: 'var(--bg-1)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 3 };
+const tabBtn    = { flex: 1, background: 'transparent', border: '1px solid transparent', color: 'var(--text-muted)', borderRadius: 'var(--r-sm)', padding: '7px 0', cursor: 'pointer', fontSize: 12.5, fontWeight: 500, fontFamily: 'inherit', transition: 'all 120ms ease' };
+const tabActive = { ...tabBtn, background: 'var(--surface-2)', border: '1px solid var(--accent-line)', color: 'var(--accent)', fontWeight: 600 };
+const hint      = { fontSize: 12, color: 'var(--text-faint)', marginBottom: 10, lineHeight: 1.5 };
+const fieldLabel = { display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 5, fontWeight: 500 };
+const sel    = { width: '100%', background: 'var(--surface-2)', border: '1px solid var(--border-strong)', color: 'var(--text)', borderRadius: 'var(--r-sm)', padding: '7px 9px', fontSize: 13, fontFamily: 'inherit' };
+const numInp = { width: '100%', background: 'var(--surface-2)', border: '1px solid var(--border-strong)', color: 'var(--text)', borderRadius: 'var(--r-sm)', padding: '7px 9px', fontSize: 13, boxSizing: 'border-box', fontFamily: 'var(--font-mono)' };
+const errStyle  = { color: 'var(--danger)', background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', borderRadius: 'var(--r-sm)', padding: '9px 11px', fontSize: 12, marginTop: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap' };
+const loadBtn   = { marginTop: 18, width: '100%', background: 'var(--accent-deep)', border: '1px solid var(--accent-strong)', color: 'var(--accent)', borderRadius: 'var(--r-md)', padding: '11px', cursor: 'pointer', fontSize: 14, fontWeight: 600, fontFamily: 'inherit', letterSpacing: '0.2px' };
+const fileInput = { color: 'var(--text-muted)', fontSize: 13, width: '100%' };
+const metaBox   = { background: 'var(--bg-1)', border: '1px solid var(--border)', borderRadius: 'var(--r-sm)', padding: '9px 11px', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.8, marginTop: 6, fontFamily: 'var(--font-mono)' };
+const metaKey   = { color: 'var(--accent)', marginRight: 6 };
