@@ -10,7 +10,10 @@ import SimColorbar     from './components/SimColorbar';
 import SimPanel        from './components/SimPanel';
 import WindArrow       from './components/WindArrow';
 import BoundaryArrows  from './components/BoundaryArrows';
+import WelcomeModal    from './components/WelcomeModal';
 import TimeSeriesPanel, { appendHistory } from './components/TimeSeriesPanel';
+
+const HIDE_WELCOME_KEY = 'bay-sandbox:hideWelcome';
 
 function fmtClock(s) {
   const h  = Math.floor(s / 3600);
@@ -28,6 +31,9 @@ export default function App() {
   } = useSWE();
 
   const [showSetup, setShowSetup]         = useState(true);
+  const [showWelcome, setShowWelcome]     = useState(() => {
+    try { return localStorage.getItem(HIDE_WELCOME_KEY) !== '1'; } catch { return true; }
+  });
   const [activeLayer, setActiveLayer]     = useState('bathy');
   const [bathyTool, setBathyTool]         = useState('dig');
   const [sizingValue, setSizingValue]     = useState(25);
@@ -124,6 +130,11 @@ export default function App() {
     setTsHistory(null);
   }, [loadBathy, loadPreset]);
 
+  const handleDontShowWelcome = useCallback(() => {
+    try { localStorage.setItem(HIDE_WELCOME_KEY, '1'); } catch { /* ignore */ }
+    setShowWelcome(false);
+  }, []);
+
   const handleBrush = useCallback((ci, cj) => {
     if (activeLayer === 'sizing') {
       applyBrush('sizing', ci, cj, brushRadius, null, sizingValue);
@@ -209,8 +220,15 @@ export default function App() {
   return (
     <div style={{ display: 'flex', height: '100vh', background: '#0d1117', overflow: 'hidden' }}>
       {showSetup && <DomainSetup onLoad={handleDomainLoad} />}
+      {showWelcome && (
+        <WelcomeModal
+          onClose={() => setShowWelcome(false)}
+          onDontShowAgain={handleDontShowWelcome}
+        />
+      )}
 
       <Toolbar
+        onHelp={() => setShowWelcome(true)}
         activeLayer={activeLayer} setActiveLayer={setActiveLayer}
         bathyTool={bathyTool} setBathyTool={setBathyTool}
         sizingValue={sizingValue} setSizingValue={setSizingValue}

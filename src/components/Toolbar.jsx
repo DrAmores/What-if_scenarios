@@ -20,11 +20,18 @@ export default function Toolbar({
   flattenTarget, setFlattenTarget,
   showSizing, setShowSizing,
   grid, bbox,
-  onReset, onNewDomain, onSaveBathy, onSaveScenario,
+  onReset, onNewDomain, onSaveBathy, onSaveScenario, onHelp,
 }) {
   return (
     <div style={styles.panel}>
-      <h2 style={styles.title}>Bay Sandbox</h2>
+      <div style={styles.titleRow}>
+        <h2 style={styles.title}>Bay Sandbox</h2>
+        {onHelp && (
+          <button style={styles.helpBtn} onClick={onHelp} title="How to use">
+            ? How to use
+          </button>
+        )}
+      </div>
 
       {/* Domain info */}
       <section style={styles.section}>
@@ -159,7 +166,12 @@ const styles = {
     display: 'flex', flexDirection: 'column', gap: 2,
     overflowY: 'auto', fontFamily: 'system-ui, sans-serif', fontSize: 13,
   },
-  title:   { margin: '0 0 12px', fontSize: 15, color: '#7ecfff' },
+  titleRow:{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 12 },
+  title:   { margin: 0, fontSize: 15, color: '#7ecfff' },
+  helpBtn: {
+    background: '#2a3044', border: '1px solid #3a4060', color: '#9ec8ff',
+    borderRadius: 4, padding: '3px 8px', cursor: 'pointer', fontSize: 11, whiteSpace: 'nowrap',
+  },
   section: { marginBottom: 12 },
   label:   { display: 'block', marginBottom: 5, color: '#aac', fontSize: 11 },
   info:    { fontSize: 11, color: '#668', marginBottom: 4, lineHeight: 1.5 },
