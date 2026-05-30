@@ -19,10 +19,52 @@ export const BATHY_SERVICES = [
 // Cache discovered coverage names per service
 const _coverageCache = {};
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Fetch that retries transient upstream failures. The public bathymetry servers
+// (EMODnet, NOAA) intermittently return 502/503/504 from their gateway; a retry
+// a moment later usually succeeds. Client errors (4xx) and 200s are returned
+// immediately. Network errors are retried too.
+async function wcsFetch(url, attempts = 3) {
+  let res = null, lastErr = null;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      res = await fetch(url);
+      if (res.status < 500) return res;   // success or non-retryable client error
+    } catch (e) {
+      lastErr = e; res = null;            // network/CORS error
+    }
+    if (i < attempts - 1) await sleep(800 * (i + 1));
+  }
+  if (res) return res;                     // last attempt was still a 5xx
+  throw lastErr ?? new Error('Network error');
+}
+
+// Friendlier message for a server that is up but misbehaving (5xx / gateway).
+function unavailableMsg(status) {
+  return (
+    `The bathymetry server is temporarily unavailable (HTTP ${status}). ` +
+    `This is a hiccup on their side, not your install — wait a few seconds and ` +
+    `press Download again, or switch the source (e.g. GEBCO / DEM Global) in the ` +
+    `dropdown above.`
+  );
+}
+
 async function discoverCoverage(proxy) {
   if (_coverageCache[proxy]) return _coverageCache[proxy];
 
-  const res  = await fetch(`${proxy}?SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCapabilities`);
+  let res;
+  try {
+    res = await wcsFetch(`${proxy}?SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCapabilities`);
+  } catch (e) {
+    throw new Error(`Could not reach the bathymetry server: ${e.message}`);
+  }
+  if (!res.ok) {
+    throw new Error(res.status >= 500
+      ? unavailableMsg(res.status)
+      : `GetCapabilities failed: HTTP ${res.status} ${res.statusText}`);
+  }
+
   const text = await res.text();
   const doc  = new DOMParser().parseFromString(text, 'text/xml');
 
@@ -32,9 +74,12 @@ async function discoverCoverage(proxy) {
     .filter(Boolean);
 
   if (names.length === 0) {
+    // 200 OK but not a real capabilities document — almost always a transient
+    // gateway/error page slipping through with a 200, or a maintenance notice.
     throw new Error(
-      `GetCapabilities returned no coverages.\n` +
-      `Server response:\n${text.slice(0, 600)}`
+      `The bathymetry server returned an unexpected response (no coverages found). ` +
+      `It is probably down for a moment — retry, or switch the source in the ` +
+      `dropdown.\n\nServer said:\n${text.slice(0, 300)}`
     );
   }
 
@@ -67,13 +112,15 @@ export async function fetchBathymetry(serviceId, { west, south, east, north, nx,
 
   let res;
   try {
-    res = await fetch(`${service.proxy}?${params}`);
+    res = await wcsFetch(`${service.proxy}?${params}`);
   } catch (e) {
     throw new Error(`Could not connect to ${service.label}: ${e.message}`);
   }
 
   if (!res.ok)
-    throw new Error(`${service.label} responded ${res.status} ${res.statusText}`);
+    throw new Error(res.status >= 500
+      ? unavailableMsg(res.status)
+      : `${service.label} responded ${res.status} ${res.statusText}`);
 
   const buffer = await res.arrayBuffer();
 
