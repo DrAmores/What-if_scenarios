@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Dropbox conflict copies (e.g. App.jsx.tmp.764.<hash>)
+*.tmp.*
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
