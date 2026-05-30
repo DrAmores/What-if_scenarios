@@ -71,17 +71,17 @@ export default function SimColorbar({ variable, colorRange, eta, bathy, uField, 
       ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.fillRect(gradX, gradY + s, barW, 1);
     }
-    ctx.strokeStyle = '#445';
+    ctx.strokeStyle = '#2b4760';
     ctx.strokeRect(gradX, gradY, barW, gradH);
 
     // Tick marks and labels
-    ctx.font = '10px system-ui';
+    ctx.font = "10px 'IBM Plex Mono', monospace";
     ctx.textAlign = 'left';
     niceTicks(lo, hi, 5).forEach(v => {
       const y = gradY + ((hi - v) / range) * gradH;
-      ctx.fillStyle = '#778';
+      ctx.fillStyle = '#647d92';
       ctx.fillRect(gradX + barW, y, 4, 1);
-      ctx.fillStyle = '#aac';
+      ctx.fillStyle = '#9db2c2';
       const label = Math.abs(v) >= 100 ? v.toFixed(0)
         : Math.abs(v) >= 1 ? v.toFixed(2)
         : v.toFixed(3);
@@ -92,8 +92,8 @@ export default function SimColorbar({ variable, colorRange, eta, bathy, uField, 
     ctx.save();
     ctx.translate(10, gradY + gradH / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = '#778';
-    ctx.font = '9px system-ui';
+    ctx.fillStyle = '#9db2c2';
+    ctx.font = "9px 'IBM Plex Mono', monospace";
     ctx.textAlign = 'center';
     ctx.fillText(`${VAR_LABELS[variable] || variable} (${VAR_UNITS[variable] || ''})`, 0, 0);
     ctx.restore();

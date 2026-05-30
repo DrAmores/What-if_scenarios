@@ -71,24 +71,24 @@ export default function BathyCanvas({ bathy, sizing, showSizing, onBrush, nx, ny
       ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.fillRect(gradX, gradY + s, barW, 1);
     }
-    ctx.strokeStyle = '#445';
+    ctx.strokeStyle = '#2b4760';
     ctx.strokeRect(gradX, gradY, barW, gradH);
 
-    ctx.font = '10px system-ui';
+    ctx.font = "10px 'IBM Plex Mono', monospace";
     ctx.textAlign = 'left';
     niceTicks(minDepth, maxElev, 6).forEach(v => {
       const y = gradY + ((maxElev - v) / totalRange) * gradH;
-      ctx.fillStyle = '#778';
+      ctx.fillStyle = '#647d92';
       ctx.fillRect(gradX + barW, y, 4, 1);
-      ctx.fillStyle = '#aac';
+      ctx.fillStyle = '#9db2c2';
       ctx.fillText(v >= 0 ? `+${v}` : `${v}`, gradX + barW + 6, y + 3);
     });
 
     ctx.save();
     ctx.translate(10, gradY + gradH / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = '#778';
-    ctx.font = '9px system-ui';
+    ctx.fillStyle = '#9db2c2';
+    ctx.font = "9px 'IBM Plex Mono', monospace";
     ctx.textAlign = 'center';
     ctx.fillText('m', 0, 0);
     ctx.restore();

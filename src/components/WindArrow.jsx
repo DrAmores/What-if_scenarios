@@ -33,20 +33,22 @@ export default function WindArrow({ speed, direction }) {
 
   return (
     <div style={{
-      position: 'absolute', top: 8, right: 8,
-      background: 'rgba(13,17,23,0.75)',
-      borderRadius: 8, padding: 4,
+      position: 'absolute', top: 10, right: 10,
+      background: 'rgba(10,19,28,0.82)',
+      border: '1px solid var(--border)',
+      borderRadius: 10, padding: 5,
+      backdropFilter: 'blur(4px)',
       pointerEvents: 'none',
     }}>
       <svg width={SIZE} height={SIZE}>
         {/* Compass ring */}
-        <circle cx={CX} cy={CY} r={26} fill="none" stroke="#334" strokeWidth={1} />
+        <circle cx={CX} cy={CY} r={26} fill="none" stroke="#2b4760" strokeWidth={1} />
         {['N','E','S','W'].map((label, i) => {
           const a = i * Math.PI / 2;
           return (
             <text key={label}
               x={CX + Math.sin(a) * 20} y={CY - Math.cos(a) * 20 + 3.5}
-              textAnchor="middle" fontSize={8} fill="#556" fontFamily="system-ui">
+              textAnchor="middle" fontSize={8} fill="#647d92" fontFamily="'IBM Plex Mono', monospace">
               {label}
             </text>
           );
@@ -58,7 +60,7 @@ export default function WindArrow({ speed, direction }) {
         <polygon points={`${tipX},${tipY} ${h1x},${h1y} ${h2x},${h2y}`}
           fill={col} />
       </svg>
-      <div style={{ textAlign: 'center', fontSize: 10, color: col, marginTop: -2, fontFamily: 'monospace' }}>
+      <div style={{ textAlign: 'center', fontSize: 10, color: col, marginTop: -2, fontFamily: 'var(--font-mono)' }}>
         {speed.toFixed(0)} m/s
       </div>
     </div>

@@ -31,22 +31,22 @@ export default function TimeSeriesPanel({ history, variable, cell, onClose }) {
     }
 
     // Background
-    ctx.fillStyle = '#0d1117';
+    ctx.fillStyle = '#0a131c';
     ctx.fillRect(0, 0, W, H);
 
     // Zero line
     if (lo < 0 && hi > 0) {
       const zy = pad.top + ph * (1 - (0 - lo) / (hi - lo));
-      ctx.strokeStyle = '#334';
+      ctx.strokeStyle = '#2b4760';
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(pad.left, zy); ctx.lineTo(pad.left + pw, zy); ctx.stroke();
     }
 
     // Grid lines (3 horizontal)
-    ctx.strokeStyle = '#1e2535';
+    ctx.strokeStyle = '#1f3447';
     ctx.lineWidth = 1;
-    ctx.font = '9px system-ui';
-    ctx.fillStyle = '#556';
+    ctx.font = "9px 'IBM Plex Mono', monospace";
+    ctx.fillStyle = '#647d92';
     ctx.textAlign = 'right';
     for (let ti = 0; ti <= 4; ti++) {
       const v = lo + (hi - lo) * (ti / 4);
@@ -56,7 +56,7 @@ export default function TimeSeriesPanel({ history, variable, cell, onClose }) {
     }
 
     // Data line
-    ctx.strokeStyle = '#7ecfff';
+    ctx.strokeStyle = '#5cc6e0';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let idx = 0; idx < history.length; idx++) {
@@ -67,7 +67,7 @@ export default function TimeSeriesPanel({ history, variable, cell, onClose }) {
     ctx.stroke();
 
     // Axis labels
-    ctx.fillStyle = '#778';
+    ctx.fillStyle = '#9db2c2';
     ctx.textAlign = 'center';
     ctx.fillText(VAR_LABELS[variable] || variable, W / 2, H - 4);
   }, [history, variable]);
@@ -77,17 +77,18 @@ export default function TimeSeriesPanel({ history, variable, cell, onClose }) {
   return (
     <div style={{
       position: 'absolute', bottom: 0, left: 0, right: 0,
-      background: 'rgba(13,17,23,0.92)',
-      borderTop: '1px solid #2a3044',
-      padding: '4px 8px 2px',
+      background: 'rgba(10,19,28,0.94)',
+      borderTop: '1px solid var(--border)',
+      backdropFilter: 'blur(4px)',
+      padding: '5px 9px 3px',
       pointerEvents: 'auto',
     }}>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 2 }}>
-        <span style={{ fontSize: 10, color: '#778', flex: 1 }}>
-          Time series — {label}
+        <span style={{ fontSize: 10, color: 'var(--text-muted)', flex: 1, letterSpacing: '0.3px' }}>
+          Time series · <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-faint)' }}>{label}</span>
         </span>
         <button onClick={onClose} style={{
-          background: 'none', border: 'none', color: '#556',
+          background: 'none', border: 'none', color: 'var(--text-faint)',
           cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 2px',
         }}>✕</button>
       </div>
