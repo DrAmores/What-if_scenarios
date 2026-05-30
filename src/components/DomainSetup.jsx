@@ -4,8 +4,8 @@ import { BATHY_SERVICES } from '../utils/bathyApi';
 import BboxMap from './BboxMap';
 
 const TABS = [
-  { id: 'synthetic', label: 'Synthetic' },
   { id: 'api',       label: 'Bathymetry API' },
+  { id: 'synthetic', label: 'Synthetic' },
   { id: 'saved',     label: 'Saved / scenario' },
 ];
 
@@ -17,7 +17,7 @@ const GRID_SIZES = [
 ];
 
 export default function DomainSetup({ onLoad }) {
-  const [tab, setTab] = useState('synthetic');
+  const [tab, setTab] = useState('api');
 
   const [presetId,        setPresetId]      = useState('harbor_shelf');
   const [lonSpan,         setLonSpan]       = useState(0.3);
@@ -40,7 +40,7 @@ export default function DomainSetup({ onLoad }) {
   const [savedMeta,  setSavedMeta]  = useState(null); // parsed preview from .bay / scenario file
 
   const [apiBbox,    setApiBbox]    = useState({ west: 3.2478, south: 39.4036, east: 3.30, north: 39.4372 });
-  const [apiIdx,     setApiIdx]     = useState(1);
+  const [apiIdx,     setApiIdx]     = useState(2);
   const [serviceIdx, setServiceIdx] = useState(0);
 
   const [forceOsmCoast, setForceOsmCoast] = useState(true);

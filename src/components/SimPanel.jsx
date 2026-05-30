@@ -223,10 +223,12 @@ export default function SimPanel({
             style={styles.numInput} />
         </div>
 
-        <Slider label={`Angle θ: ${wave_angle > 0 ? '+' : ''}${wave_angle}° from normal`}
-          value={wave_angle} min={-89} max={89} step={1} onChange={setWaveAngle} />
+        <Slider label={`Direction: ${wave_angle}° → ${dirLabel(wave_angle)} (from N)`}
+          value={wave_angle} min={0} max={359} step={1} onChange={setWaveAngle} />
         <p style={styles.hint}>
-          θ=0 → normal incidence. Positive → tilt toward E (S/N edges) or N (W/E edges).
+          Absolute compass bearing of wave travel (0°=N, 90°=E, 180°=S, 270°=W).
+          One global wavefront: every forced edge gets the same geographic wave.
+          An edge the wave is leaving is skipped (red ✕ on its arrow).
         </p>
 
         <div style={{ marginBottom: 6 }}>
