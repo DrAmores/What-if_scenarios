@@ -9,12 +9,17 @@
     "setup": "npm install && vite --open",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "validate:swe": "node test/validate.mjs",
+    "test:utils": "node --test \"test-utils/*.test.mjs\"",
+    "check:services": "node test-utils/check-services.mjs",
+    "test": "node --test test/*.test.mjs \"test-utils/*.test.mjs\"",
+    "test:swe": "node --test test/*.test.mjs",
+    "test:slow": "node test/portocolom.mjs"
   },
   "dependencies": {
     "geotiff": "^3.0.5",
     "leaflet": "^1.9.4",
-    "netcdfjs": "^4.0.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },

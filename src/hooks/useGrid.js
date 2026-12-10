@@ -1,5 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
-import { generatePreset } from '../utils/presets';
+import { generatePreset } from '../utils/presets.js';
+import { assertGrid, cellSizeFromSpan, normalizeRotation, resolveCellSize } from '../utils/geo.js';
+import { DataError } from '../utils/messages.js';
 
 export const DEFAULT_GRID = { nx: 120, ny: 80, dx: 100, dy: 100 };
 
@@ -9,17 +11,54 @@ function defaultSizing(nx, ny) {
   return d;
 }
 
+// Pure part of loadBathy/loadPreset, exported so it can be tested without React.
+//
+// Cell size of a loaded bathymetry. dx/dy are REAL numbers (never rounded to
+// whole metres: that shifted every resonance period by 2–6 %). Priority:
+//   1. a valid bbox → dx/dy derived from it (the bbox is the truth; values
+//      stored in old files were rounded);
+//   2. the dx/dy that came with the file (domains without bbox);
+//   3. DEFAULT_GRID's cell.
+// Throws a DataError (coded message, utils/messages.js) if the grid is unusable (dx ≤ 0,
+// non-integer nx/ny, array of the wrong length, absurd sizes…).
+// `rotation` (degrees, see geo.js) only makes sense with a bbox: without one it is 0.
+export function gridForBathy(data, nx, ny, bbox, overrideDx, overrideDy, rotation = 0) {
+  const r = resolveCellSize({
+    nx, ny, bbox,
+    dx: overrideDx ?? DEFAULT_GRID.dx,
+    dy: overrideDy ?? DEFAULT_GRID.dy,
+  });
+  const grid = assertGrid({ nx, ny, dx: r.dx, dy: r.dy });
+  if (!data || data.length !== nx * ny)
+    throw new DataError('grid.length', `The bathymetry has ${data?.length ?? 0} values but the grid is ${nx}×${ny} = ${nx * ny} cells.`, { have: data?.length ?? 0, nx, ny, need: nx * ny });
+  return { grid, bbox: r.bbox, rotation: r.bbox ? normalizeRotation(rotation) : 0 };
+}
+
+export function gridForPreset(nx, ny, lonSpan, latSpan, latCenter) {
+  return assertGrid({ nx, ny, ...cellSizeFromSpan(lonSpan, latSpan, latCenter, nx, ny) });
+}
+
+function initialArrays() {
+  return {
+    bathy:  generatePreset('bay', DEFAULT_GRID.nx, DEFAULT_GRID.ny).data,
+    sizing: defaultSizing(DEFAULT_GRID.nx, DEFAULT_GRID.ny),
+  };
+}
+
 export function useGrid() {
   const [grid, setGrid]   = useState(DEFAULT_GRID);
   const [bbox, setBbox]   = useState(null);
+  const [rotation, setRotation] = useState(0);        // degrees clockwise; 0 without bbox
   const [geometry, setGeometry] = useState(null);
   // tick increments once per animation frame during painting to drive canvas re-renders
   const [tick, setTick]   = useState(0);
 
-  // Mutable data stored in refs — no array copy on every brush stroke
-  const initial = generatePreset('bay', DEFAULT_GRID.nx, DEFAULT_GRID.ny);
-  const bathyRef  = useRef(initial.data);
-  const sizingRef = useRef(defaultSizing(DEFAULT_GRID.nx, DEFAULT_GRID.ny));
+  // The arrays are mutated in place by the brush (no copy per stroke). The same
+  // objects are held in state (what the component returns) and in refs (what
+  // the callbacks write to); `tick` is what triggers the redraw.
+  const [arrays, setArrays] = useState(initialArrays);
+  const bathyRef  = useRef(arrays.bathy);
+  const sizingRef = useRef(arrays.sizing);
   const gridRef   = useRef(DEFAULT_GRID);
   const rafRef    = useRef(null);
 
@@ -56,46 +95,35 @@ export function useGrid() {
     scheduleTick();
   }, [scheduleTick]);
 
-  const loadPreset = useCallback((presetId, nx, ny, lonSpan, latSpan, latCenter, presetOptions = {}) => {
-    const dx = haversineDx(0, lonSpan, latCenter, nx);
-    const dy = haversineDy(0, latSpan, ny);
-    const newGrid = { nx, ny, dx: Math.round(dx), dy: Math.round(dy) };
-    const { data, meta } = generatePreset(presetId, nx, ny, presetOptions);
-    bathyRef.current  = data;
-    sizingRef.current = defaultSizing(nx, ny);
+  const install = useCallback((data, newGrid, newBbox, meta, newRotation = 0) => {
+    const next = { bathy: data, sizing: defaultSizing(newGrid.nx, newGrid.ny) };
+    bathyRef.current  = next.bathy;
+    sizingRef.current = next.sizing;
     gridRef.current   = newGrid;
+    setArrays(next);
     setGrid(newGrid);
-    setBbox(null);
+    setBbox(newBbox);
+    setRotation(newRotation);
     setGeometry(meta);
     setTick(t => t + 1);
   }, []);
 
-  const loadBathy = useCallback((newBathy, nx, ny, newBbox, overrideDx, overrideDy) => {
-    const dx = overrideDx ?? (newBbox ? haversineDx(newBbox.west, newBbox.east, (newBbox.south + newBbox.north) / 2, nx) : DEFAULT_GRID.dx);
-    const dy = overrideDy ?? (newBbox ? haversineDy(newBbox.south, newBbox.north, ny) : DEFAULT_GRID.dy);
-    const newGrid = { nx, ny, dx: Math.round(dx), dy: Math.round(dy) };
-    bathyRef.current  = newBathy;
-    sizingRef.current = defaultSizing(nx, ny);
-    gridRef.current   = newGrid;
-    setGrid(newGrid);
-    setBbox(newBbox ?? null);
-    setGeometry(null);
-    setTick(t => t + 1);
-  }, []);
+  // Both loaders THROW (before changing anything) if the grid is unusable.
+  const loadPreset = useCallback((presetId, nx, ny, lonSpan, latSpan, latCenter, presetOptions = {}) => {
+    const newGrid = gridForPreset(nx, ny, lonSpan, latSpan, latCenter);
+    const { data, meta } = generatePreset(presetId, nx, ny, presetOptions);
+    install(data, newGrid, null, meta);
+  }, [install]);
+
+  const loadBathy = useCallback((newBathy, nx, ny, newBbox, overrideDx, overrideDy, newRotation = 0) => {
+    const { grid: newGrid, bbox: cleanBbox, rotation: rot } = gridForBathy(newBathy, nx, ny, newBbox, overrideDx, overrideDy, newRotation);
+    install(newBathy, newGrid, cleanBbox, null, rot);
+  }, [install]);
 
   return {
-    grid, bbox, tick, geometry,
-    bathy:  bathyRef.current,
-    sizing: sizingRef.current,
+    grid, bbox, rotation, tick, geometry,
+    bathy:  arrays.bathy,
+    sizing: arrays.sizing,
     applyBrush, loadBathy, loadPreset,
   };
-}
-
-function haversineDx(lonWest, lonEast, latCenter, nx) {
-  const R = 6371000;
-  return R * Math.abs(lonEast - lonWest) * (Math.PI / 180) * Math.cos(latCenter * Math.PI / 180) / nx;
-}
-
-function haversineDy(latSouth, latNorth, ny) {
-  return 6371000 * Math.abs(latNorth - latSouth) * (Math.PI / 180) / ny;
 }

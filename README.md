@@ -8,9 +8,11 @@ coastline, set a wave forcing, and watch a shallow-water simulation in real time
 no account, no server, no paid map services. The goal is *fast exploration* before
 committing to a full validated run.
 
-> **Heads-up:** the in-browser solver is for quick what-if exploration. Generating
-> an unstructured mesh with **OceanMesh2D** and running the full coupled
-> **SCHISM + WWM** model is planned for a future version (see *Roadmap* below).
+> **Try it online, nothing to install:**
+> <https://angelamores.org/docencia/recursos/bahia/> (interface in Spanish and English).
+>
+> **Heads-up:** this is a teaching and quick what-if tool, not a validated
+> forecasting model. The solver has no momentum advection and no Coriolis term.
 
 ---
 
@@ -66,15 +68,21 @@ npm run dev       # start without auto-opening the browser
 
 - **Choose a domain** — draw a bounding box on a map and download real bathymetry
   (EMODnet for European seas, NOAA/GEBCO global), or start from a synthetic test
-  bay, or load a saved file. An OSM coastline can be snapped onto the bathymetry.
-- **Edit the seabed** — Dig / Build / Flatten brushes; set the desired mesh
-  resolution per area (for the future meshing step).
+  bay, or load a saved file. The OpenStreetMap coastline (served by EMODnet's WMS)
+  can be snapped onto the bathymetry. The box can be **rotated** (e.g. to line up
+  the mouth of a bay with a boundary): the data are downloaded for the enclosing
+  axis-aligned box and resampled once; wave and wind bearings stay geographic.
+- **Edit the seabed** — brushes (dig, build, flatten, smooth), lines and polygons
+  for breakwaters and dredged channels, depth profiles along a section, and
+  undo/redo.
 - **Force it** — wind, atmospheric-pressure anomaly, and an incoming wave with an
   amplitude, period and **absolute compass direction** (so every open boundary is
   forced consistently). Choose which edges are walls, open, sponges or forced.
 - **Simulate & inspect** — a non-linear shallow-water solver runs in a Web Worker.
-  Display surface elevation η, total depth, velocity components or speed; click any
-  cell to plot its time series.
+  Display surface elevation η, total depth, velocity components or speed; zoom
+  in and place probes to record time series.
+- **Analyse** — time series, power spectrum, wavelet (Morlet), transfer function
+  between two probes, and maps of maximum amplitude and of resonant modes.
 - **Save & share** — export a movie (WebM), a `.bay` bathymetry, or a full
   self-contained `.bayscenario.json` (bathymetry + forcing) you can reload later.
 
@@ -95,16 +103,6 @@ npm run dev       # start without auto-opening the browser
 - A modern browser (**Chrome / Firefox** recommended).
 - That's it — no backend, no API keys. The dev server proxies the bathymetry
   downloads, so everything works locally.
-
----
-
-## Roadmap
-
-| Stage | Status | What it does |
-|-------|--------|--------------|
-| Fast in-browser exploration | ✅ Available | Bathymetry editor + shallow-water solver + visualisation, all client-side. |
-| Unstructured meshing | 🔬 Future | Generate an OceanMesh2D mesh from your domain. |
-| Full validated simulation | 🔬 Future | Run the coupled SCHISM + WWM model on HPC and bring results back. |
 
 ---
 
@@ -130,6 +128,7 @@ npm install      # install dependencies
 npm run dev      # dev server with hot reload
 npm run build    # production build to dist/
 npm run lint     # ESLint
+npm test         # solver, data-layer and analysis tests (node:test)
 ```
 
 Stack: React + Vite, Canvas 2D rendering, a hand-written shallow-water solver in a

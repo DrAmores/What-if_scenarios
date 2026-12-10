@@ -1,0 +1,132 @@
+/* Paso «Batimetría»: paleta de herramientas, lienzo con zoom, vista previa de formas,
+   panel de opciones y perfil transversal. Va DESPUÉS de app.css y solo añade o precisa
+   reglas de las piezas de este paso. */
+
+/* ── Lienzo con zoom ───────────────────────────────────────────────────────── */
+.map__world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.map__diff, .map__preview { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; pointer-events: none; }
+.map__over { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.map--edit.map--cur-ring { cursor: none; }
+.map--edit.is-pan { cursor: grab; }
+.map--edit.is-pan:active { cursor: grabbing; }
+.map--edit.is-pan .map__ring { display: none; }
+/* zoom también al simular y analizar: con zoom, arrastrar mueve la vista */
+.map { touch-action: none; }
+.map--view.is-zoomed { cursor: grab; }
+.map--view.is-panning, .map--pick.is-panning { cursor: grabbing; }
+/* fuera de la edición el botón «Colocar sonda» ocupa la esquina superior derecha */
+.map--view .map__zoom, .map--pick .map__zoom { top: auto; bottom: 48px; }
+@media (pointer: coarse) { .map--edit.map--cur-ring { cursor: crosshair; } }
+
+.map__zoom {
+  position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-1); cursor: default;
+}
+.map__zoom .btn { border-color: transparent; background: transparent; }
+.map__zoom .btn:hover:not(:disabled) { background: var(--accent-tint); }
+.map__zoomval { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-muted); padding-bottom: 2px; }
+
+.map__draft {
+  position: absolute; top: 8px; left: 8px; max-width: calc(100% - 68px); display: flex; align-items: center; gap: 6px;
+  padding: 5px 10px 5px 5px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-2); cursor: default;
+}
+.map__draft .btn { flex: none; }
+.map__draftinfo { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ── Barra: paleta agrupada ────────────────────────────────────────────────── */
+/* la paleta tiene mucho contenido: que nunca ensanche el escenario (pasa a otra fila o se desplaza) */
+.stage__bar, .editbar { min-width: 0; }
+.editbar { gap: 8px 10px; flex-wrap: wrap; }
+.tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tools__group { display: inline-flex; padding: 3px; gap: 2px; background: var(--bg-sunk); border: 1px solid var(--line); border-radius: var(--r-md); flex: none; }
+.tools__btn {
+  display: inline-grid; place-items: center; width: calc(var(--ctl-h) - 2px); height: calc(var(--ctl-h) - 6px); padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text-muted); transition: background-color 120ms ease, color 120ms ease;
+}
+.tools__btn:hover:not(.is-on) { color: var(--text); background: var(--accent-tint); }
+.tools__btn.is-on { background: var(--surface-3); color: var(--text); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--accent-line); }
+.tools__btn[aria-pressed="true"] { color: var(--accent-strong); }
+.editbar__name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; font-size: var(--fs-sm); color: var(--text); }
+.editbar__name b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.editbar__actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.editbar__changes {
+  display: inline-flex; align-items: center; gap: 7px; height: var(--ctl-h); padding: 0 11px; border-radius: var(--r-md);
+  border: 1px solid var(--line); background: transparent; color: var(--text-faint); font-size: var(--fs-xs); white-space: nowrap;
+}
+.editbar__changes:hover { border-color: var(--accent-line); color: var(--text); }
+.editbar__changes.is-dirty { color: var(--surge); border-color: var(--surge-line); background: var(--surge-tint); font-weight: 600; }
+.editbar__changes[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; }
+
+/* ── Panel ─────────────────────────────────────────────────────────────────── */
+.panel__key { margin-left: auto; align-self: center; }
+.panel__lead--tight { margin-bottom: 10px; }
+.panel .field + .check, .panel .check + .field, .panel .check + .check { margin-top: 10px; }
+.draftbox { margin-top: 14px; padding: 12px; border-radius: var(--r-md); background: var(--bg-sunk); border: 1px solid var(--line); display: grid; gap: 10px; }
+.draftbox__hint { font-size: var(--fs-xs); color: var(--text-faint); line-height: 1.5; }
+.draftbox__grid, .sumgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.draftbox__grid .readout:first-child, .sumgrid .readout:first-child { grid-column: 1 / -1; }
+.draftbox__actions { display: flex; gap: 8px; }
+.draftbox__actions .btn--primary { flex: 1 1 auto; }
+
+.difflegend { margin: 10px 0 12px; }
+.difflegend__ramp { height: 10px; border-radius: 3px; box-shadow: 0 0 0 1px var(--line-strong); }
+.difflegend__ticks { display: flex; justify-content: space-between; margin-top: 5px; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-muted); }
+.difflegend__ticks span:last-child { text-align: right; }
+.difflegend__ticks small { display: block; font-family: var(--font-sans); font-size: var(--fs-xs); color: var(--text-faint); }
+.section__body > .check + .check, .section__body > .field + .check, .section__body > .difflegend + .field { margin-top: 12px; }
+
+.gop { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; margin-bottom: 12px; }
+.gop > .btn { margin-top: 26px; }
+
+.histlist { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 2px; max-height: 260px; overflow-y: auto; }
+.histlist__item {
+  width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 32px; padding: 5px 10px;
+  border: 0; border-left: 2px solid transparent; border-radius: 0 var(--r-sm) var(--r-sm) 0; background: transparent; color: var(--text); font-size: var(--fs-sm); text-align: left;
+}
+.histlist__item small { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-faint); white-space: nowrap; }
+.histlist__item:hover { background: var(--accent-tint); }
+.histlist__item.is-current { border-left-color: var(--accent); background: var(--accent-tint); font-weight: 600; }
+.histlist__item.is-undone { color: var(--text-faint); }
+.histlist__item.is-undone span { text-decoration: line-through; text-decoration-color: var(--line-strong); }
+
+.keys--tools { grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-bottom: 12px; }
+
+/* ── Perfil transversal (panel bajo el mapa) ───────────────────────────────── */
+.pdock .dock__head { padding-left: 16px; }
+.pdock__title { font-size: var(--fs-md); font-weight: 600; white-space: nowrap; }
+.pdock__legend { display: flex; gap: 4px 16px; flex-wrap: wrap; margin: 0 0 0 8px; padding: 0; list-style: none; font-size: var(--fs-xs); color: var(--text-muted); }
+.pdock__legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pdock__legend li span { color: var(--text-faint); }
+.pdock__sw { display: inline-block; width: 18px; height: 0; }
+.pdock__sw--now { border-top: 2px solid var(--accent); }
+.pdock__sw--orig { border-top: 2px dashed var(--text-faint); }
+.pdock__dot--now { background: var(--accent); }
+.pdock__dot--orig { background: var(--text-faint); }
+
+/* ── Portátil estrecho, tableta y móvil ────────────────────────────────────── */
+@media (max-width: 1280px) { .editbar__name { display: none; } }
+@media (max-width: 900px) {
+  .editbar { flex-wrap: wrap; gap: 6px; padding: 6px; }
+  /* la paleta: UNA fila que se desplaza en horizontal (no tres filas que se comen el mapa) */
+  .editbar .tools { flex: 1 1 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding-bottom: 1px; }
+  .editbar .tools::-webkit-scrollbar { display: none; }
+  .editbar__actions { flex: 1 1 100%; justify-content: space-between; }
+  .editbar__changes { flex: 1 1 auto; justify-content: center; min-width: 0; overflow: hidden; }
+  .pdock .dock__head { flex-wrap: wrap; }
+  .pdock__legend { order: 5; flex: 1 0 100%; margin: 0 0 6px; }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .tools__btn { width: 44px; height: 44px; }
+  .map__zoom .btn--icon { width: 44px; height: 44px; }
+  .map__draft .btn { min-height: 44px; }
+  .map__draft .btn--icon { width: 44px; }
+  .editbar__changes { height: 44px; }
+  .histlist__item { min-height: 44px; }
+}
+/* en pantallas estrechas el mapa es bajo: los botones en fila tapan menos */
+@media (max-width: 900px) { .map__zoom { flex-direction: row; } .map__zoomval { padding: 0 6px 0 2px; } }
+/* móvil: el mapa es pequeño y se amplía con dos dedos; solo queda «ver todo» y el aumento, arriba */
+@media (max-width: 520px) {
+  .map__zoombtn, .map__zoom.is-idle { display: none; }
+  .map--view .map__zoom, .map--pick .map__zoom { top: 8px; bottom: auto; }
+}

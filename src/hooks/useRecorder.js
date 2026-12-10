@@ -1,85 +1,64 @@
-import { useRef, useState, useCallback } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
+import { downloadBlob, stamp } from '../utils/download.js';
 
-// Records the simulation view to a WebM movie.
-//
-// A hidden record canvas is composited from the base bathymetry canvas + the
-// field overlay canvas (plus a burned-in timestamp). MediaRecorder samples that
-// canvas via captureStream(fps); call frame() on every simulation tick to keep
-// it fresh. On stop the WebM is downloaded.
-export function useRecorder({ getBaseCanvas, getOverlayCanvas, dispW, dispH }) {
+// Graba la vista en vídeo. El llamante pasa `compose(ctx)` (dibuja un fotograma completo:
+// mapa, barra de color, reloj…) y llama a frame() en cada tick de la simulación. Si el
+// navegador lo permite (captureStream(0) + requestFrame) cada tick es un fotograma; si
+// no, se muestrea a 30 fps. El tamaño se fija al empezar: quien cambie de dominio o de
+// paso debe llamar a stop().
+//   start(W, H) → null si arrancó, o un código de error: 'unsupported' | 'failed'
+export function useRecorder({ compose }) {
   const [recording, setRecording] = useState(false);
-  const recRef    = useRef(null);
-  const chunksRef = useRef([]);
-  const canvasRef = useRef(null);
-  const ctxRef    = useRef(null);
+  const st = useRef(null);            // { rec, canvas, ctx, track, chunks, mime }
+  const composeRef = useRef(compose);
+  useEffect(() => { composeRef.current = compose; }, [compose]);
 
-  const pickMime = () => {
-    const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-    return candidates.find(t => window.MediaRecorder?.isTypeSupported?.(t)) || '';
-  };
-
-  const start = useCallback(() => {
-    if (recording) return;
-    if (typeof window.MediaRecorder === 'undefined') {
-      alert('Video recording is not supported in this browser.');
-      return;
+  const start = useCallback((W, H) => {
+    if (st.current) return null;
+    if (typeof window.MediaRecorder === 'undefined') return 'unsupported';
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      composeRef.current?.(ctx);
+      let stream = canvas.captureStream(0);
+      let track = stream.getVideoTracks()[0];
+      if (!track || typeof track.requestFrame !== 'function') { stream = canvas.captureStream(30); track = null; }
+      const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+      const mimeType = candidates.find(m => window.MediaRecorder.isTypeSupported?.(m)) || '';
+      const rec = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 8_000_000 } : undefined);
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        const type = (rec.mimeType || mimeType || 'video/webm').split(';')[0];
+        if (chunks.length) downloadBlob(new Blob(chunks, { type }), `bay-sandbox-${stamp()}.${type.includes('mp4') ? 'mp4' : 'webm'}`);
+      };
+      st.current = { rec, canvas, ctx, track };
+      rec.start();
+      setRecording(true);
+      return null;
+    } catch {
+      st.current = null;
+      return 'failed';
     }
-    const canvas = document.createElement('canvas');
-    canvas.width  = dispW;
-    canvas.height = dispH;
-    canvasRef.current = canvas;
-    ctxRef.current    = canvas.getContext('2d');
-
-    const stream   = canvas.captureStream(30);
-    const mimeType = pickMime();
-    const rec = new MediaRecorder(
-      stream,
-      mimeType ? { mimeType, videoBitsPerSecond: 8_000_000 } : undefined,
-    );
-    chunksRef.current = [];
-    rec.ondataavailable = e => { if (e.data && e.data.size) chunksRef.current.push(e.data); };
-    rec.onstop = () => {
-      const blob = new Blob(chunksRef.current, { type: 'video/webm' });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement('a');
-      a.href = url;
-      a.download = `bay-sim-${new Date().toISOString().replace(/[:.]/g, '-')}.webm`;
-      a.click();
-      URL.revokeObjectURL(url);
-    };
-    recRef.current = rec;
-    rec.start();
-    setRecording(true);
-  }, [recording, dispW, dispH]);
+  }, []);
 
   const stop = useCallback(() => {
-    recRef.current?.stop();
-    recRef.current = null;
+    const s = st.current;
+    if (!s) return;
+    st.current = null;
+    try { s.rec.stop(); } catch { /* ya parado */ }
     setRecording(false);
   }, []);
 
-  // Composite one frame onto the record canvas. Safe to call when not recording.
-  const frame = useCallback((timeLabel) => {
-    const ctx = ctxRef.current;
-    const cv  = canvasRef.current;
-    if (!ctx || !cv) return;
-    const { width: cw, height: ch } = cv;
-    ctx.fillStyle = '#0d1117';
-    ctx.fillRect(0, 0, cw, ch);
-    const base = getBaseCanvas?.();
-    const ov   = getOverlayCanvas?.();
-    if (base) ctx.drawImage(base, 0, 0, cw, ch);
-    if (ov)   ctx.drawImage(ov, 0, 0, cw, ch);
-    if (timeLabel) {
-      ctx.font = '14px system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      const w = ctx.measureText(timeLabel).width;
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillRect(6, ch - 26, w + 14, 20);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(timeLabel, 13, ch - 12);
-    }
-  }, [getBaseCanvas, getOverlayCanvas]);
+  const frame = useCallback(() => {
+    const s = st.current;
+    if (!s) return;
+    composeRef.current?.(s.ctx);
+    s.track?.requestFrame?.();
+  }, []);
+
+  useEffect(() => () => { const s = st.current; st.current = null; try { s?.rec.stop(); } catch { /* nada */ } }, []);
 
   return { recording, start, stop, frame };
 }

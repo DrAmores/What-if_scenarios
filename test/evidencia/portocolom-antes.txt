@@ -1,0 +1,8 @@
+[antes] 400×280, Δx=10.64 m, Δy=11.75 m; A=0.4 m, T=20 min, bearing 329°; edges S=forced N=open W=wall E=forced
+  dt=0.1048 s; c_ref=16.27 m/s (h_ref=27.0 m)
+  t=73 s: disturbed open-water cells 47222, of which ahead of the plane front 12648 (26.8 %); crest-normal axis 112.2° (wanted 149°, error -36.8°), anisotropy 0.68
+  t=150 s: disturbed open-water cells 61253, of which ahead of the plane front 1791 (2.9 %); crest-normal axis 138.2° (wanted 149°, error -10.8°), anisotropy 0.62
+  t=300 s: disturbed open-water cells 61429, of which ahead of the plane front 0 (0.0 %); crest-normal axis 163.0° (wanted 149°, error 14.0°), anisotropy 0.39
+  4 periods: 45804 steps, 4.38 ms/step (24× real time), NaN=false
+  max|η|/A (cells with > 0.5 m of water) = 5.33 at (168,219), bed -0.5 m; at (178,164): 5.13; at (136,197): 2.30
+  Froude caps 437522 (9.6 per step), clamp volume 1.10e+3 m³

@@ -1,359 +1,424 @@
-import { useState, useRef } from 'react';
-import { PRESETS } from '../utils/presets';
-import { BATHY_SERVICES } from '../utils/bathyApi';
+import { useState, useRef, useEffect, useCallback, useId } from 'react';
+import { PRESETS } from '../utils/presets.js';
+import { BATHY_SERVICES, nativeCellsInBbox } from '../utils/bathyServices.js';
+import { bboxSizeMetres, cellSizeFromBbox, cellSizeFromSpan, fmtMetres, gridForBbox, isValidBbox, normalizeRotation, parseCoordinate, rotatedFootprint, sideBearing } from '../utils/geo.js';
+import { checkDownload, planDownload, downloadRaster, finishDomain } from '../utils/domainPipeline.js';
+import { rotationLabel } from '../utils/orientation.js';
+import { useRemembered, isFirstOpening, markDialogClosed, urlAsksForScenario } from '../utils/dialogMemory.js';
+import { importScenario } from '../utils/scenarioFile.js';
+import { importBathy } from '../utils/bathyFile.js';
+import { bboxCheckText, errorText, messageText, noticeText } from '../utils/notices.js';
+import { COMPASS, compassIndex, fmtKm, fmtNum } from '../utils/format.js';
+import { useI18n } from '../i18n/context.js';
+import Dialog from './ui/Dialog.jsx';
+import Tabs from './ui/Tabs.jsx';
+import { Button, Check, Field, Notice, NumberField, SelectField, SliderField } from './ui/controls.jsx';
 import BboxMap from './BboxMap';
 
-const TABS = [
-  { id: 'api',       label: 'Bathymetry API' },
-  { id: 'synthetic', label: 'Synthetic' },
-  { id: 'saved',     label: 'Saved / scenario' },
-];
-
+// Diálogo «Elegir dominio».
+//
+// Props
+//   onLoad(cfg)     obligatorio. cfg.type: 'preset' | 'external' | 'scenario' | 'saved'
+//                   (formas en informes/cambios-B-datos.md §6). Si onLoad lanza (useGrid
+//                   rechaza la rejilla) el mensaje se muestra aquí.
+//   onCancel()      opcional. Con él aparecen «Cancelar», el aspa y Escape.
+//   initialError    texto para la caja de error (p. ej. fallo de ?scenario=).
+//   initialTab      'api' | 'synthetic' | 'saved': pestaña con la que se abre.
+//   deferMap        true = no montar el mapa (Leaflet + teselas) hasta que se pida.
+//                   Por defecto solo se difiere en la primera apertura con ?scenario=.
+//   confirmNotices  'all' | 'warnings' (por defecto) | 'none': cuándo retener una
+//                   descarga hasta que el usuario lea los avisos. La interfaz ya enseña
+//                   cfg.notices de forma permanente (paso «Dominio» y barra de estado),
+//                   así que solo se retienen las advertencias.
+//
+// El diálogo recuerda la pestaña y todos los campos entre aperturas (memoria de módulo,
+// utils/dialogMemory.js), aunque la app lo desmonte al cerrarlo.
+//
+// Dominio girado (solo en «Batimetría real»; los sintéticos no tienen recuadro): las cuatro
+// coordenadas son SIEMPRE las del marco sin girar y el ángulo lo gira alrededor de su
+// centro (utils/geo.js). La descarga se hace sobre el recuadro envolvente y se remuestrea
+// una vez (utils/domainPipeline.js).
+const TAB_IDS = ['api', 'synthetic', 'saved'];
+// Dominios sintéticos: rejilla nx×ny tal cual. Descargados: solo se fija el lado LARGO y
+// el otro sale de la forma del recuadro en metros (celdas casi cuadradas, gridForBbox).
 const GRID_SIZES = [
-  { label: 'Small (80×60)',       nx: 80,  ny: 60  },
-  { label: 'Medium (160×110)',    nx: 160, ny: 110 },
-  { label: 'Large (400×280)',     nx: 400, ny: 280 },
-  { label: 'Very large (700×500)', nx: 700, ny: 500 },
+  { id: 'small',  nx: 80,  ny: 60  },
+  { id: 'medium', nx: 160, ny: 110 },
+  { id: 'large',  nx: 400, ny: 280 },
+  { id: 'xlarge', nx: 700, ny: 500 },
 ];
+const DEFAULT_BBOX = { west: 3.2478, south: 39.4036, east: 3.30, north: 39.4372 };
+const bboxToText = b => ({ west: String(b.west), south: String(b.south), east: String(b.east), north: String(b.north) });
+// Un campo solo cuenta cuando contiene un número completo: '' y '-' son NaN, no 0.
+const textToBbox = t => ({ west: parseCoordinate(t.west), south: parseCoordinate(t.south), east: parseCoordinate(t.east), north: parseCoordinate(t.north) });
 
-export default function DomainSetup({ onLoad }) {
-  const [tab, setTab] = useState('api');
+export default function DomainSetup({ onLoad, onCancel, initialError = '', deferMap, confirmNotices = 'warnings', initialTab }) {
+  const { t, lang } = useI18n();
+  // La pestaña pedida por quien abre el diálogo manda sobre la recordada hasta que el
+  // usuario cambie de pestaña.
+  const [tabMem, setTabMem] = useRemembered('tab', 'api');
+  const [forcedTab, setForcedTab] = useState(initialTab ?? null);
+  const tab = forcedTab ?? tabMem;
+  const setTab = useCallback(v => { setForcedTab(null); setTabMem(v); }, [setTabMem]);
+  const drawingRef = useRef(false);
 
-  const [presetId,        setPresetId]      = useState('harbor_shelf');
-  const [lonSpan,         setLonSpan]       = useState(0.3);
-  const [latSpan,         setLatSpan]       = useState(0.2);
-  const [latCenter,       setLatCenter]     = useState(39.5);
-  const [gridIdx,         setGridIdx]       = useState(1);
-  const [harborWidthDeg,  setHarborWidth]   = useState(0.15);
-  const [harborLengthDeg, setHarborLength]  = useState(0.09);
-  const [harborLengthM,   setHarborLengthM] = useState(600);
-  const [harborWidthM,    setHarborWidthM]  = useState(400);
-  const [shelfDepth,      setShelfDepth]    = useState(20);
-  const [harborDepth,     setHarborDepth]   = useState(5);
+  const [presetId,        setPresetId]      = useRemembered('presetId', 'harbor_shelf');
+  const [lonSpan,         setLonSpan]       = useRemembered('lonSpan', 0.3);
+  const [latSpan,         setLatSpan]       = useRemembered('latSpan', 0.2);
+  const [latCenter,       setLatCenter]     = useRemembered('latCenter', 39.5);
+  const [gridIdx,         setGridIdx]       = useRemembered('gridIdx', 1);
+  const [harborWidthDeg,  setHarborWidth]   = useRemembered('harborWidthDeg', 0.15);
+  const [harborLengthDeg, setHarborLength]  = useRemembered('harborLengthDeg', 0.09);
+  const [harborLengthM,   setHarborLengthM] = useRemembered('harborLengthM', 600);
+  const [harborWidthM,    setHarborWidthM]  = useRemembered('harborWidthM', 400);
+  const [shelfDepth,      setShelfDepth]    = useRemembered('shelfDepth', 20);
+  const [harborDepth,     setHarborDepth]   = useRemembered('harborDepth', 5);
 
-  const dy_m = (latSpan * 111320) / GRID_SIZES[gridIdx].ny;
-  const dx_m = (lonSpan * 111320 * Math.cos(latCenter * Math.PI / 180)) / GRID_SIZES[gridIdx].nx;
-  const domainLengthM = GRID_SIZES[gridIdx].ny * dy_m;
-  const domainWidthM  = GRID_SIZES[gridIdx].nx * dx_m;
+  const synth = cellSizeFromSpan(lonSpan, latSpan, latCenter, GRID_SIZES[gridIdx].nx, GRID_SIZES[gridIdx].ny);
+  const domainLengthM = GRID_SIZES[gridIdx].ny * synth.dy;
+  const domainWidthM  = GRID_SIZES[gridIdx].nx * synth.dx;
 
-  const savedFileRef = useRef(null);
-  const [savedMeta,  setSavedMeta]  = useState(null); // parsed preview from .bay / scenario file
+  const savedRef = useRef(null);                        // parsed file, ready to load
+  const [savedMeta,  setSavedMeta]  = useState(null);   // preview of the selected file
 
-  const [apiBbox,    setApiBbox]    = useState({ west: 3.2478, south: 39.4036, east: 3.30, north: 39.4372 });
-  const [apiIdx,     setApiIdx]     = useState(2);
-  const [serviceIdx, setServiceIdx] = useState(0);
+  // apiBbox is the last VALID box (what the map shows); bboxText is what is
+  // typed in the four fields, which may be half-written.
+  const [apiBbox,    setApiBbox]    = useRemembered('apiBbox', DEFAULT_BBOX);
+  const [bboxText,   setBboxText]   = useRemembered('bboxText', bboxToText(DEFAULT_BBOX));
+  const [apiIdx,     setApiIdx]     = useRemembered('apiIdx', 2);
+  const [serviceIdx, setServiceIdx] = useRemembered('serviceIdx', 0);
+  // Giro del dominio (grados, horario): rumbo al que apunta el «arriba» de la rejilla.
+  const [apiRotation, setApiRotation] = useRemembered('apiRotation', 0);
+  const rotation = normalizeRotation(apiRotation);
 
-  const [forceOsmCoast, setForceOsmCoast] = useState(true);
+  const [forceOsmCoast, setForceOsmCoast] = useRemembered('forceOsmCoast', true);
+  // Depth (m) given to water cells for which the source has no data.
+  const [fillDepth,     setFillDepth]     = useRemembered('fillDepth', 2);
 
   const [loading, setLoading] = useState(false);
+  const [stage,   setStage]   = useState('');          // '' | 'bathymetry' | 'coastline'
   const [error,   setError]   = useState('');
+  // A finished download that carries warnings waits here for the user's OK.
+  const [pending, setPending] = useState(null);         // { cfg, notices, raw }
 
-  async function maybeApplyOsmMask(data, bbox, nx, ny) {
-    if (!forceOsmCoast) return data;
-    try {
-      const { applyOsmCoastlineMask } = await import('../utils/osmCoastline');
-      return await applyOsmCoastlineMask(data, { bbox, nx, ny, hDefault: shelfDepth });
-    } catch (e) {
-      console.warn('OSM coastline mask failed, using raw bathymetry:', e);
-      return data;
-    }
+  const abortRef   = useRef(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; abortRef.current?.abort(); markDialogClosed(); };
+  }, []);
+
+  // The map is not mounted while the page is only waiting for ?scenario=…
+  const [mapWanted, setMapWanted] = useState(() => !(deferMap ?? (isFirstOpening() && urlAsksForScenario())));
+  const showMap = mapWanted || (deferMap === undefined && !!initialError);
+
+  const service = BATHY_SERVICES[serviceIdx] ?? BATHY_SERVICES[0];
+  const typedBbox = textToBbox(bboxText);
+  const apiGrid = isValidBbox(typedBbox) ? gridForBbox(typedBbox, GRID_SIZES[apiIdx].nx) : null;
+  const bboxCheck = checkDownload({ bbox: typedBbox, rotation, nx: apiGrid?.nx, ny: apiGrid?.ny, service });
+
+  const handleMapBbox = useCallback(next => { setApiBbox(next); setBboxText(bboxToText(next)); }, [setApiBbox, setBboxText]);
+  const handleBboxText = (key, text) => {
+    const t = { ...bboxText, [key]: text };
+    setBboxText(t);
+    const b = textToBbox(t);
+    if (isValidBbox(b)) setApiBbox(b);          // the map follows only complete, valid boxes
+  };
+
+  const cancel = useCallback(() => {
+    if (abortRef.current) { abortRef.current.abort(); return; }   // first press: stop the download
+    onCancel?.();
+  }, [onCancel]);
+
+  // Escape llega por el evento `cancel` del <dialog>: primero sale del modo dibujo del
+  // mapa o detiene la descarga; solo después cierra (si hay a dónde volver).
+  const handleEscape = useCallback(() => {
+    if (drawingRef.current) return true;
+    if (abortRef.current) { abortRef.current.abort(); return true; }
+    return false;
+  }, []);
+  // Hand a finished domain to the app. onLoad may throw (invalid grid).
+  function deliver(cfg) {
+    try { onLoad(cfg); setPending(null); }
+    catch (e) { setPending(null); setError(errorText(e, t, lang)); }
   }
 
-  async function handleLoad() {
-    setError('');
+  // Coastline step on an already downloaded raster (utils/domainPipeline.js). Returns the cfg + notices.
+  async function finishDownload(raw, signal) {
+    const dom = await finishDomain(raw, { coast: forceOsmCoast, fillDepth, signal, onStage: setStage });
+    const cfg = {
+      type: 'external', data: dom.data, nx: dom.nx, ny: dom.ny, bbox: dom.bbox, rotation: dom.rotation,
+      // extra, for the interface and for "Save scenario" (scenario.source):
+      notices: dom.notices,                      // [{ level: 'info'|'warning', code, message, data }]
+      info: dom.info,                            // { bathy, osm, filled } (filled: Uint8Array|null, 1 = water without data)
+      source: dom.source,
+    };
+    return { cfg, notices: dom.notices, raw };
+  }
+
+  async function runGuarded(work) {
+    setError(''); setPending(null);
+    const ctl = new AbortController();
+    abortRef.current = ctl;
     setLoading(true);
     try {
-      if (tab === 'synthetic') {
-        const { nx, ny } = GRID_SIZES[gridIdx];
-        let presetOptions = {};
-        if (presetId === 'harbor') {
-          presetOptions = {
-            harborWidthFrac:  Math.min(0.9, harborWidthDeg  / lonSpan),
-            harborLengthFrac: Math.min(0.8, harborLengthDeg / latSpan),
-          };
-        } else if (presetId === 'harbor_shelf') {
-          const dy = (latSpan * 111320) / ny;
-          const dx = (lonSpan * 111320 * Math.cos(latCenter * Math.PI / 180)) / nx;
-          presetOptions = {
-            harborWidthCells:  Math.max(1, Math.round(harborWidthM  / dx)),
-            harborLengthCells: Math.max(1, Math.round(harborLengthM / dy)),
-            shelfDepth, harborDepth,
-          };
-        }
-        onLoad({ type: 'preset', presetId, nx, ny, lonSpan, latSpan, latCenter, presetOptions });
-      } else if (tab === 'api') {
-        const { nx, ny } = GRID_SIZES[apiIdx];
-        const { fetchBathymetry } = await import('../utils/bathyApi');
-        const serviceId = BATHY_SERVICES[serviceIdx].id;
-        let data = await fetchBathymetry(serviceId, { ...apiBbox, nx, ny });
-        data = await maybeApplyOsmMask(data, apiBbox, nx, ny);
-        onLoad({ type: 'external', data, nx, ny, bbox: apiBbox });
-      } else {
-        const file = savedFileRef.current?.files?.[0];
-        if (!file) throw new Error('Select a .bay or scenario file.');
-        const isScenario = /\.json$/i.test(file.name);
-        if (isScenario) {
-          const { importScenario } = await import('../utils/scenarioFile');
-          const { grid, bbox, forcing, bathy } = importScenario(await file.text());
-          onLoad({ type: 'scenario', data: bathy, nx: grid.nx, ny: grid.ny, dx: grid.dx, dy: grid.dy, bbox, forcing });
-        } else {
-          const { importBathy } = await import('../utils/bathyFile');
-          const { data, nx, ny, dx, dy, bbox } = importBathy(await file.arrayBuffer());
-          onLoad({ type: 'saved', data, nx, ny, dx, dy, bbox });
-        }
-      }
+      await work(ctl.signal);
     } catch (e) {
-      setError(e.message);
-      setLoading(false);
+      if (mountedRef.current && e?.code !== 'aborted' && e?.name !== 'AbortError') setError(errorText(e, t, lang));
+    } finally {
+      if (abortRef.current === ctl) abortRef.current = null;
+      if (mountedRef.current) { setLoading(false); setStage(''); }
     }
   }
 
+  // Deliver directly, or stop for confirmation when something needs to be read.
+  function settle(result) {
+    if (!mountedRef.current) return;
+    const ask = confirmNotices === 'none' ? false
+              : confirmNotices === 'warnings' ? result.notices.some(n => n.level === 'warning')
+              : result.notices.length > 0;
+    if (ask) setPending(result);
+    else deliver(result.cfg);
+  }
+
+  function retryCoastline() {
+    const raw = pending?.raw;
+    if (!raw) return;
+    runGuarded(async signal => settle(await finishDownload(raw, signal)));
+  }
+
+  function handleLoad() {
+    if (forcedTab) setTabMem(forcedTab);
+    if (tab === 'synthetic') {
+      setError('');
+      const { nx, ny } = GRID_SIZES[gridIdx];
+      let presetOptions = {};
+      if (presetId === 'harbor') {
+        presetOptions = {
+          harborWidthFrac:  Math.min(0.9, harborWidthDeg  / lonSpan),
+          harborLengthFrac: Math.min(0.8, harborLengthDeg / latSpan),
+        };
+      } else if (presetId === 'harbor_shelf') {
+        const { dx, dy } = cellSizeFromSpan(lonSpan, latSpan, latCenter, nx, ny);
+        presetOptions = {
+          harborWidthCells:  Math.max(1, Math.round(harborWidthM  / dx)),
+          harborLengthCells: Math.max(1, Math.round(harborLengthM / dy)),
+          shelfDepth, harborDepth,
+        };
+      }
+      deliver({ type: 'preset', presetId, nx, ny, lonSpan, latSpan, latCenter, presetOptions, name: t(`preset.${presetId}`) });
+    } else if (tab === 'api') {
+      // Nothing is requested until the box is valid for the chosen source.
+      if (!bboxCheck.ok) { setError(bboxCheckText(bboxCheck, t, lang)); return; }
+      const bbox = { ...typedBbox };
+      const { nx, ny } = apiGrid;
+      const serviceId = service.id;
+      runGuarded(async signal => {
+        setStage('bathymetry');
+        const raw = await downloadRaster(serviceId, planDownload({ bbox, rotation, nx, ny }), { signal });
+        settle(await finishDownload(raw, signal));
+      });
+    } else {
+      setError('');
+      const s = savedRef.current;
+      if (!s) { setError(savedMeta?.error ? errorText(savedMeta.error, t, lang) : t('setup.pickFile')); return; }
+      if (s.kind === 'scenario') {
+        const { grid, bbox, rotation: rot, forcing, bathy, sim, probes, source, name, warnings } = s.parsed;
+        deliver({
+          type: 'scenario', data: bathy, nx: grid.nx, ny: grid.ny, dx: grid.dx, dy: grid.dy, bbox, rotation: rot, forcing,
+          sim, probes, source, name: name || s.fileName,   // extra: scenario format 2
+          notices: warnings.map(w => ({ level: 'info', ...w })),
+        });
+      } else {
+        const { data, nx, ny, dx, dy, bbox, rotation: rot } = s.parsed;
+        deliver({ type: 'saved', data, nx, ny, dx, dy, bbox, rotation: rot, name: s.fileName });
+      }
+    }
+  }
+
+  // Read and VALIDATE the file as soon as it is chosen: the preview shows what
+  // will really be loaded, and a bad file is reported at once.
+  async function handleFile(file) {
+    savedRef.current = null; setError('');
+    if (!file) { setSavedMeta(null); return; }
+    try {
+      if (/\.json$/i.test(file.name)) {
+        const parsed = importScenario(await file.text());
+        savedRef.current = { kind: 'scenario', parsed, fileName: file.name };
+        setSavedMeta({ scenario: true, ...parsed.grid, bbox: parsed.bbox, rotation: parsed.rotation, name: parsed.name, warnings: parsed.warnings });
+      } else {
+        const parsed = importBathy(await file.arrayBuffer());
+        savedRef.current = { kind: 'bay', parsed, fileName: file.name };
+        setSavedMeta({ scenario: false, nx: parsed.nx, ny: parsed.ny, dx: parsed.dx, dy: parsed.dy, bbox: parsed.bbox, rotation: parsed.rotation, warnings: [] });
+      }
+    } catch (e) {
+      setSavedMeta({ error: e });
+      setError(errorText(e, t, lang));
+    }
+  }
+
+  const shownError = error || initialError;
+  const busyLabel = stage === 'coastline' ? t('setup.busyCoast')
+                  : stage === 'bathymetry' ? t('setup.busyBathy', { s: service.shortLabel })
+                  : t('setup.busy');
+  const canCancel = !!onCancel || loading;
+  const idBase = useId();
+  const fileId = useId();
+  const gridOptions = (withNy) => GRID_SIZES.map((g, i) => ({ value: String(i), label: `${t(`setup.grid.${g.id}`)} (${withNy ? `${g.nx}×${g.ny}` : g.nx})` }));
   return (
-    <div style={overlay}>
-      <div style={modal}>
-        <h2 style={title}>Bay Sandbox — Configure domain</h2>
+    <Dialog title={t('setup.title')} onClose={onCancel && !loading ? onCancel : undefined} onEscape={handleEscape} size="lg" className="setup"
+      footer={<>
+        {canCancel && <Button onClick={cancel}>{loading ? t('setup.stop') : t('ui.cancel')}</Button>}
+        <Button variant="primary" onClick={handleLoad} disabled={loading} className={loading ? 'is-busy' : ''}>
+          {loading ? <><span className="spin" aria-hidden="true" /> {busyLabel}</> : t('setup.load')}
+        </Button>
+      </>}>
+      <Tabs label={t('setup.source')} idBase={idBase} value={tab} className="tabs--fill"
+        onChange={v => { if (!loading) { setTab(v); setError(''); setPending(null); } }}
+        tabs={TAB_IDS.map(id => ({ value: id, label: t(`setup.tab.${id}`), disabled: loading }))} />
 
-        <div style={tabBar}>
-          {TABS.map(t => (
-            <button key={t.id} style={tab === t.id ? tabActive : tabBtn} onClick={() => setTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-
+      <div role="tabpanel" id={`${idBase}-panel-${tab}`} aria-labelledby={`${idBase}-tab-${tab}`} className="setup__panel">
         {tab === 'synthetic' && (
-          <div>
-            <Field label="Preset">
-              <select value={presetId} onChange={e => setPresetId(e.target.value)} style={sel}>
-                {PRESETS.map(p => (
-                  <option key={p.id} value={p.id}>{p.label} — {p.desc}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Grid size">
-              <GridSelect idx={gridIdx} onChange={setGridIdx} />
-            </Field>
-            <Row>
-              <Field label="Domain longitude span (°)">
-                <NumInput value={lonSpan} min={0.01} max={10} step={0.05} onChange={setLonSpan} />
-              </Field>
-              <Field label="Domain latitude span (°)">
-                <NumInput value={latSpan} min={0.01} max={10} step={0.05} onChange={setLatSpan} />
-              </Field>
-            </Row>
-            <Field label="Center latitude (to compute dx in m)">
-              <NumInput value={latCenter} min={-90} max={90} step={0.5} onChange={setLatCenter} />
-            </Field>
+          <>
+            <SelectField label={t('setup.preset')} value={presetId} onChange={setPresetId}
+              options={PRESETS.map(p => ({ value: p.id, label: `${t(`preset.${p.id}`)} — ${t(`preset.${p.id}.desc`)}` }))} />
+            <SelectField label={t('setup.gridSize')} value={String(gridIdx)} onChange={v => setGridIdx(Number(v))} options={gridOptions(true)} />
+            <div className="row">
+              <NumberField label={t('setup.lonSpan')} unit="°" value={lonSpan} min={0.01} max={10} step={0.05} onChange={setLonSpan} />
+              <NumberField label={t('setup.latSpan')} unit="°" value={latSpan} min={0.01} max={10} step={0.05} onChange={setLatSpan} />
+            </div>
+            <NumberField label={t('setup.latCenter')} unit="°" value={latCenter} min={-85} max={85} step={0.5} onChange={setLatCenter} />
+            <p className="field__hint">{t('setup.synthSize', { w: fmtKm(domainWidthM, lang), h: fmtKm(domainLengthM, lang), dx: fmtMetres(synth.dx), dy: fmtMetres(synth.dy) })}</p>
             {presetId === 'harbor' && (
-              <>
-                <p style={hint}>Harbor dimensions (must be smaller than the domain):</p>
-                <Row>
-                  <Field label="Harbor width (°)">
-                    <NumInput value={harborWidthDeg} min={0.01} max={lonSpan * 0.9} step={0.005}
-                      onChange={v => setHarborWidth(Math.min(v, lonSpan * 0.9))} />
-                  </Field>
-                  <Field label="Harbor length (°)">
-                    <NumInput value={harborLengthDeg} min={0.01} max={latSpan * 0.8} step={0.005}
-                      onChange={v => setHarborLength(Math.min(v, latSpan * 0.8))} />
-                  </Field>
-                </Row>
-              </>
+              <div className="row">
+                <NumberField label={t('setup.harborWidthDeg')} unit="°" value={harborWidthDeg} min={0.01} max={lonSpan * 0.9} step={0.005}
+                  onChange={v => setHarborWidth(Math.min(v, lonSpan * 0.9))} />
+                <NumberField label={t('setup.harborLengthDeg')} unit="°" value={harborLengthDeg} min={0.01} max={latSpan * 0.8} step={0.005}
+                  onChange={v => setHarborLength(Math.min(v, latSpan * 0.8))} />
+              </div>
             )}
             {presetId === 'harbor_shelf' && (
               <>
-                <p style={hint}>
-                  Harbor dimensions in <b>metres</b> (domain: {Math.round(domainWidthM)} m
-                  wide × {Math.round(domainLengthM)} m long).<br/>
-                  Target ¼-wave resonance: λ_harbor = 4·L_harbor.
-                </p>
-                <Row>
-                  <Field label="Harbor width (m)">
-                    <NumInput value={harborWidthM} min={50} max={Math.round(domainWidthM * 0.9)} step={10}
-                      onChange={v => setHarborWidthM(Math.min(v, domainWidthM * 0.9))} />
-                  </Field>
-                  <Field label="Harbor length (m)">
-                    <NumInput value={harborLengthM} min={50} max={Math.round(domainLengthM * 0.6)} step={10}
-                      onChange={v => setHarborLengthM(Math.min(v, domainLengthM * 0.6))} />
-                  </Field>
-                </Row>
-                <p style={hint}>Depths:</p>
-                <Row>
-                  <Field label="Sea depth (m)">
-                    <NumInput value={shelfDepth} min={1} max={500} step={1} onChange={setShelfDepth} />
-                  </Field>
-                  <Field label="Harbor depth (m)">
-                    <NumInput value={harborDepth} min={1} max={100} step={0.5} onChange={setHarborDepth} />
-                  </Field>
-                </Row>
+                <div className="row">
+                  <NumberField label={t('setup.harborWidth')} unit="m" value={harborWidthM} min={50} max={Math.round(domainWidthM * 0.9)} step={10}
+                    onChange={v => setHarborWidthM(Math.min(v, domainWidthM * 0.9))} />
+                  <NumberField label={t('setup.harborLength')} unit="m" value={harborLengthM} min={50} max={Math.round(domainLengthM * 0.6)} step={10}
+                    onChange={v => setHarborLengthM(Math.min(v, domainLengthM * 0.6))} />
+                </div>
+                <div className="row">
+                  <NumberField label={t('setup.shelfDepth')} unit="m" value={shelfDepth} min={1} max={500} step={1} onChange={setShelfDepth} />
+                  <NumberField label={t('setup.harborDepth')} unit="m" value={harborDepth} min={1} max={100} step={0.5} onChange={setHarborDepth} />
+                </div>
+                <p className="field__hint">{t('setup.harborHint', { T: fmtNum(4 * harborLengthM / Math.sqrt(9.81 * harborDepth) / 60, 1, lang) })}</p>
               </>
             )}
-          </div>
+          </>
         )}
 
         {tab === 'api' && (
-          <div>
-            <Field label="Service">
-              <select value={serviceIdx} onChange={e => setServiceIdx(Number(e.target.value))} style={sel}>
-                {BATHY_SERVICES.map((s, i) => (
-                  <option key={s.id} value={i}>{s.label}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Output grid size">
-              <GridSelect idx={apiIdx} onChange={setApiIdx} />
-            </Field>
-            <p style={{ ...hint, marginTop: 4 }}>Draw the area of interest on the map, or fine-tune the coordinates:</p>
-            <BboxMap bbox={apiBbox} onChange={setApiBbox} />
-            <BboxFields bbox={apiBbox} onChange={setApiBbox} />
-            <OsmCoastToggle checked={forceOsmCoast} onChange={setForceOsmCoast} />
-          </div>
+          <>
+            <div className="row">
+              <SelectField label={t('setup.service')} value={String(serviceIdx)} onChange={v => setServiceIdx(Number(v))} disabled={loading}
+                options={BATHY_SERVICES.map((s, i) => ({ value: String(i), label: s.label }))} />
+              <SelectField label={t('setup.apiGrid')} value={String(apiIdx)} onChange={v => setApiIdx(Number(v))} disabled={loading} options={gridOptions(false)} />
+            </div>
+            <p className="field__hint">{t('setup.drawHint')}</p>
+            {showMap
+              ? <BboxMap bbox={apiBbox} rotation={rotation} onChange={handleMapBbox} height={230} onDrawingChange={d => { drawingRef.current = d; }} />
+              : <button type="button" className="setup__mapstub" onClick={() => setMapWanted(true)}>{t('setup.showMap')}</button>}
+            <div className="row row--4">
+              {[['west', 'setup.lonW'], ['east', 'setup.lonE'], ['south', 'setup.latS'], ['north', 'setup.latN']].map(([k, key]) => (
+                <BboxField key={k} label={t(key)} value={bboxText[k]} disabled={loading} onChange={v => handleBboxText(k, v)} />
+              ))}
+            </div>
+            <div className="anglefield">
+              <SliderField label={t('setup.rotation')} unit="°" min={-179.5} max={180} step={0.5} value={rotation} disabled={loading}
+                onChange={v => setApiRotation(normalizeRotation(v))} tip={t('setup.rotationTip')}
+                hint={rotation ? t('setup.rotationUp', { d: t(`dir.${COMPASS[compassIndex(sideBearing('north', rotation))]}`), deg: fmtNum(sideBearing('north', rotation), 1, lang) }) : t('setup.rotationNorth')} />
+              <Button size="sm" onClick={() => setApiRotation(0)} disabled={loading || rotation === 0}>{t('setup.rotationReset')}</Button>
+            </div>
+            <BoxSummary bbox={typedBbox} rotation={rotation} grid={apiGrid} service={service} check={bboxCheck} />
+            <Check label={t('setup.osm')} hint={t('setup.osmHint')} checked={forceOsmCoast} onChange={setForceOsmCoast} disabled={loading} />
+            {forceOsmCoast && (
+              <NumberField label={t('setup.fillDepth')} unit="m" value={fillDepth} min={0.5} max={200} step={0.5} onChange={setFillDepth}
+                hint={t('setup.fillDepthHint')} />
+            )}
+          </>
         )}
 
         {tab === 'saved' && (
-          <div>
-            <p style={hint}>
-              Load a <b>.bay</b> bathymetry or a full <b>.bayscenario.json</b> scenario
-              (bathymetry + forcing parameters) saved earlier from the sidebar.
-            </p>
-            <Field label=".bay or .json file">
-              <input
-                ref={savedFileRef}
-                type="file"
-                accept=".bay,.json"
-                style={fileInput}
-                onChange={e => {
-                  const file = e.target.files?.[0];
-                  if (!file) { setSavedMeta(null); return; }
-                  if (/\.json$/i.test(file.name)) {
-                    file.text().then(txt => {
-                      try {
-                        const obj = JSON.parse(txt);
-                        setSavedMeta({ ...obj.grid, bbox: obj.bbox, scenario: true });
-                      } catch { setSavedMeta(null); }
-                    });
-                  } else {
-                    file.arrayBuffer().then(buf => {
-                      try {
-                        const view = new DataView(buf);
-                        const hLen = view.getUint32(0, true);
-                        const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hLen)));
-                        setSavedMeta(meta);
-                      } catch { setSavedMeta(null); }
-                    });
-                  }
-                }}
-              />
+          <>
+            <p className="field__hint">{t('setup.savedHint')}</p>
+            <Field label={t('setup.file')} htmlFor={fileId}>
+              <input id={fileId} className="input input--file" type="file" accept=".bay,.json" onChange={e => handleFile(e.target.files?.[0])} />
             </Field>
-            {savedMeta && (
-              <div style={metaBox}>
-                {savedMeta.scenario && <div><span style={metaKey}>Type</span> full scenario (bathymetry + forcing)</div>}
-                <div><span style={metaKey}>Grid</span> {savedMeta.nx}×{savedMeta.ny} cells</div>
-                <div><span style={metaKey}>Cell</span> {savedMeta.dx}×{savedMeta.dy} m</div>
+            {savedMeta && !savedMeta.error && (
+              <dl className="facts facts--box">
+                {savedMeta.scenario && <div><dt>{t('setup.metaType')}</dt><dd>{t('setup.metaScenario')}{savedMeta.name ? ` — ${savedMeta.name}` : ''}</dd></div>}
+                <div><dt>{t('domain.grid')}</dt><dd>{savedMeta.nx} × {savedMeta.ny} {t('unit.cells')}</dd></div>
+                <div><dt>{t('domain.cell')}</dt><dd>{fmtMetres(savedMeta.dx)} × {fmtMetres(savedMeta.dy)} m</dd></div>
                 {savedMeta.bbox && (
-                  <div>
-                    <span style={metaKey}>Bbox</span>{' '}
-                    {savedMeta.bbox.west?.toFixed(3)}° W, {savedMeta.bbox.south?.toFixed(3)}° S
-                    {' → '}
-                    {savedMeta.bbox.east?.toFixed(3)}° E, {savedMeta.bbox.north?.toFixed(3)}° N
-                  </div>
+                  <div><dt>{t('domain.bbox')}</dt>
+                    <dd>{savedMeta.bbox.west.toFixed(3)}°, {savedMeta.bbox.south.toFixed(3)}° → {savedMeta.bbox.east.toFixed(3)}°, {savedMeta.bbox.north.toFixed(3)}°</dd></div>
                 )}
-              </div>
+                {!!savedMeta.rotation && (
+                  <div><dt>{t('domain.rotation')}</dt><dd>{rotationLabel(savedMeta.rotation, t, v => fmtNum(v, 1, lang))}</dd></div>
+                )}
+                {savedMeta.warnings.map((w, i) => <div key={i}><dt>{t('setup.metaNote')}</dt><dd>{messageText(w, t, lang)}</dd></div>)}
+              </dl>
             )}
-          </div>
+          </>
         )}
 
-        {error && <p style={errStyle}>{error}</p>}
-
-        <button
-          style={{ ...loadBtn, opacity: loading ? 0.75 : 1, cursor: loading ? 'wait' : 'pointer' }}
-          onClick={handleLoad}
-          disabled={loading}
-        >
-          {loading ? <><span className="spin" />&nbsp; Loading…</> : 'Load domain →'}
-        </button>
+        {pending && (
+          <Notice level="warn" role="alert" className="setup__pending">
+            <b>{t('setup.pendingTitle')}</b>
+            <ul>{pending.notices.map((n, i) => <li key={i}>{noticeText(n, t, lang)}</li>)}</ul>
+            <div className="row row--wrap">
+              <Button variant="primary" size="sm" onClick={() => deliver(pending.cfg)} disabled={loading}>{t('setup.useIt')}</Button>
+              {pending.notices.some(n => n.code === 'osm-unavailable') &&
+                <Button size="sm" onClick={retryCoastline} disabled={loading}>{t('setup.retryCoast')}</Button>}
+              <Button size="sm" variant="ghost" onClick={() => setPending(null)} disabled={loading}>{t('setup.changeSettings')}</Button>
+            </div>
+          </Notice>
+        )}
+        {shownError && <Notice level="danger" role="alert">{shownError}</Notice>}
       </div>
-    </div>
+    </Dialog>
   );
 }
 
-function GridSelect({ idx, onChange }) {
+// Descripción en vivo de lo que se va a descargar: tamaño del recuadro, giro (y, con él, el
+// recuadro envolvente que de verdad se pide), rejilla, celda y cuántas celdas propias tiene
+// ahí la fuente.
+function BoxSummary({ bbox, rotation, grid, service, check }) {
+  const { t, lang } = useI18n();
+  if (!isValidBbox(bbox) || !grid)
+    return check.ok ? null : <p className="field__hint is-bad" role="status">{bboxCheckText(check, t, lang)}</p>;
+  const { width, height } = bboxSizeMetres(bbox);
+  const { dx, dy } = cellSizeFromBbox(bbox, grid.nx, grid.ny);
+  const nat = nativeCellsInBbox(service, bbox);
+  const sizes = { w: fmtKm(width, lang), h: fmtKm(height, lang), nx: grid.nx, ny: grid.ny, dx: fmtMetres(dx), dy: fmtMetres(dy) };
+  const env = rotation ? bboxSizeMetres(rotatedFootprint(bbox, rotation).envelope) : null;
   return (
-    <select value={idx} onChange={e => onChange(Number(e.target.value))} style={sel}>
-      {GRID_SIZES.map((g, i) => (
-        <option key={i} value={i}>{g.label}</option>
-      ))}
-    </select>
+    <p className="field__hint" role="status">
+      {rotation
+        ? t('setup.boxSummaryRot', { ...sizes, rot: rotationLabel(rotation, t, v => fmtNum(v, 1, lang)), ew: fmtKm(env.width, lang), eh: fmtKm(env.height, lang) })
+        : t('setup.boxSummary', sizes)}
+      {nat && <> · {t(nat.exact ? 'setup.native' : 'setup.nativeNominal', { s: service.shortLabel, c: Math.round(nat.cols), r: Math.round(nat.rows) })}</>}
+      {!check.ok && <><br /><span className="is-bad">{bboxCheckText(check, t, lang)}</span></>}
+    </p>
   );
 }
 
-function BboxFields({ bbox, onChange }) {
-  const set = (key, val) => onChange(prev => ({ ...prev, [key]: parseFloat(val) || 0 }));
+// El campo guarda el texto tal cual se teclea (un campo vacío o a medias NO pasa a 0);
+// se interpreta al validar.
+function BboxField({ label, value, onChange, disabled }) {
+  const id = useId();
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-      {[['west','Lon. W (°)'], ['east','Lon. E (°)'], ['south','Lat. S (°)'], ['north','Lat. N (°)']].map(([k, lbl]) => (
-        <Field key={k} label={lbl}>
-          <input type="number" step="0.01" value={bbox[k]} onChange={e => set(k, e.target.value)} style={numInp} />
-        </Field>
-      ))}
-    </div>
+    <Field label={label} htmlFor={id}>
+      <input id={id} className="input input--num" type="text" inputMode="decimal" autoComplete="off" spellCheck={false}
+        disabled={disabled} value={value} onChange={e => onChange(e.target.value)} />
+    </Field>
   );
 }
-
-function OsmCoastToggle({ checked, onChange }) {
-  return (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, color: 'var(--text-muted)', cursor: 'pointer' }}>
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
-      Enforce OSM coastline
-      <span style={{ ...hint, margin: 0 }}>(sharp OSM coastline + raster depths)</span>
-    </label>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <div style={{ marginBottom: 10 }}>
-      <label style={fieldLabel}>{label}</label>
-      {children}
-    </div>
-  );
-}
-
-function Row({ children }) {
-  return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>{children}</div>;
-}
-
-function NumInput({ value, min, max, step, onChange }) {
-  return (
-    <input
-      type="number" min={min} max={max} step={step} value={value}
-      onChange={e => onChange(parseFloat(e.target.value) || 0)}
-      style={numInp}
-    />
-  );
-}
-
-const overlay = {
-  position: 'fixed', inset: 0, background: 'rgba(5,10,16,0.74)',
-  backdropFilter: 'blur(3px)',
-  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100,
-  padding: 16,
-};
-const modal = {
-  background: 'linear-gradient(180deg, var(--surface), var(--bg-1))',
-  borderRadius: 'var(--r-lg)', padding: 26, width: 500, maxWidth: '95vw', maxHeight: '92vh', overflowY: 'auto',
-  border: '1px solid var(--border-strong)', color: 'var(--text)', fontFamily: 'var(--font-sans)',
-  boxShadow: 'var(--shadow-3)',
-};
-const title     = { margin: '0 0 18px', fontSize: 16, fontWeight: 700, color: 'var(--text)', letterSpacing: '0.2px' };
-const tabBar    = { display: 'flex', gap: 3, marginBottom: 18, background: 'var(--bg-1)', border: '1px solid var(--border)', borderRadius: 'var(--r-md)', padding: 3 };
-const tabBtn    = { flex: 1, background: 'transparent', border: '1px solid transparent', color: 'var(--text-muted)', borderRadius: 'var(--r-sm)', padding: '7px 0', cursor: 'pointer', fontSize: 12.5, fontWeight: 500, fontFamily: 'inherit', transition: 'all 120ms ease' };
-const tabActive = { ...tabBtn, background: 'var(--surface-2)', border: '1px solid var(--accent-line)', color: 'var(--accent)', fontWeight: 600 };
-const hint      = { fontSize: 12, color: 'var(--text-faint)', marginBottom: 10, lineHeight: 1.5 };
-const fieldLabel = { display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 5, fontWeight: 500 };
-const sel    = { width: '100%', background: 'var(--surface-2)', border: '1px solid var(--border-strong)', color: 'var(--text)', borderRadius: 'var(--r-sm)', padding: '7px 9px', fontSize: 13, fontFamily: 'inherit' };
-const numInp = { width: '100%', background: 'var(--surface-2)', border: '1px solid var(--border-strong)', color: 'var(--text)', borderRadius: 'var(--r-sm)', padding: '7px 9px', fontSize: 13, boxSizing: 'border-box', fontFamily: 'var(--font-mono)' };
-const errStyle  = { color: 'var(--danger)', background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', borderRadius: 'var(--r-sm)', padding: '9px 11px', fontSize: 12, marginTop: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap' };
-const loadBtn   = { marginTop: 18, width: '100%', background: 'var(--accent-deep)', border: '1px solid var(--accent-strong)', color: 'var(--accent)', borderRadius: 'var(--r-md)', padding: '11px', cursor: 'pointer', fontSize: 14, fontWeight: 600, fontFamily: 'inherit', letterSpacing: '0.2px' };
-const fileInput = { color: 'var(--text-muted)', fontSize: 13, width: '100%' };
-const metaBox   = { background: 'var(--bg-1)', border: '1px solid var(--border)', borderRadius: 'var(--r-sm)', padding: '9px 11px', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.8, marginTop: 6, fontFamily: 'var(--font-mono)' };
-const metaKey   = { color: 'var(--accent)', marginRight: 6 };

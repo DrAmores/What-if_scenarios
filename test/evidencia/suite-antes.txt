@@ -1,0 +1,1178 @@
+
+> bay-sandbox@0.0.0 test
+> node --test test/*.test.mjs
+
+  Merian 10 cells, Δx=400 m: T=810.96 s (theory 807.71), error 0.402 %, ΔV/V=1.4e-11
+  Merian 20 cells, Δx=200 m: T=808.21 s (theory 807.71), error 0.062 %, ΔV/V=3.3e-12
+  Merian 40 cells, Δx=100 m: T=807.12 s (theory 807.71), error -0.073 %, ΔV/V=6.2e-11
+  Merian 80 cells, Δx=50 m: T=806.10 s (theory 807.71), error -0.200 %, ΔV/V=-5.1e-11
+  Merian 160 cells, Δx=25 m: T=804.52 s (theory 807.71), error -0.395 %, ΔV/V=-3.1e-11
+  Merian L=400 m, Δx=10 m, ν=5 m²/s: error -1.008 % (dt=0.2142 s)
+  period error 16/32/64 cells: 0.1549 % / 0.0388 % / 0.0097 %; observed order 2.00, 2.00
+  axis x: T=142.730 s (theory 144.126), error -0.969 %
+  h=10 m, Δx=100 m: c=9.8897 m/s, √(gh)=9.9045, error -0.150 %, amplitude after 350 cells 0.817
+  h=50 m, Δx=100 m: c=22.1286 m/s, √(gh)=22.1472, error -0.084 %, amplitude after 350 cells 0.911
+  h=10 m, Δx=10 m: c=10.0055 m/s, √(gh)=9.9045, error 1.019 %, amplitude after 350 cells 0.793
+  100 → 10 m, no friction: ratio 1.7692 (theory 1.7783), error -0.51 %
+  50 → 5 m, no friction: ratio 1.7698 (theory 1.7783), error -0.48 %
+  100 → 10 m, default friction: ratio 1.3960 (theory 1.7783), -21.50 %
+  ΔV/V after 4000 steps = 6.76e-11
+✔ Merian: T = 2L/√(gh) within 0.5 % with default parameters (10–160 cells) (1583.827172ms)
+✖ Merian: no bias when refining (the viscosity no longer speeds the wave up) (79.653446ms)
+✔ Merian: second-order convergence without damping (493.551078ms)
+✖ Merian on a non-square, non-integer grid (Δx = 10.64 m, Δy = 11.75 m), along x and along y (157.580228ms)
+✖ celerity: a packet travels at √(gh) within 0.5 % (1137.690831ms)
+✔ Green's law: (h1/h2)^¼ within 1 % without friction (5657.369995ms)
+✖ Green's law with DEFAULT friction (diagnostic of the depth-dependent friction) (2705.273683ms)
+✔ mass: closed basin with walls and uneven bottom conserves volume to 1e-8 (813.049941ms)
+  open, Δx=10 m, h=10 m: R = 0.0018 (relative to a wall 0.0021)
+  open, Δx=50 m, h=10 m: R = 0.0044 (relative to a wall 0.0049)
+  open, Δx=200 m, h=10 m: R = 0.0153 (relative to a wall 0.0208)
+  open, Δx=1000 m, h=10 m: R = 0.0445 (relative to a wall 0.1755)
+  sponge, Δx=10 m, h=10 m: R = -0.5895 (relative to a wall -0.6957)
+  forced (train ended), Δx=11 m, h=10 m: R = -0.3879 (relative -0.4526)
+  amplitude at the wall / A after 10, 20, 30, 40 periods: 2.000, 1.940, 1.940, 1.940 (ideal 2.000)
+  mean level at 10 / 40 / 60 min: 4.230 / 4.223 / 4.219 cm
+  after 10 700 s: edge cell 0.5000 m, basin mean 0.2063 m
+  open: amplitude/A 0.764…1.391 → R ≈ 0.291;  sponge (24 cells): 0.751…1.198 → R ≈ 0.229  [characteristic edge at 45°: (1−cos θ)/(1+cos θ) = 0.172]
+  south edge 'wall': max |η| = 5.60e+0 m, max |u| = 2.00e+1 m/s
+✖ reflection at normal incidence, 'open': |R| < 3 % for every Δx and depth (4406.382208ms)
+✖ reflection at normal incidence, 'sponge': |R| < 5 % for every Δx and depth (1027.588123ms)
+✖ reflection of an outgoing wave at a 'forced' edge once the wave train has ended: |R| < 3 % (1107.935552ms)
+✔ reflected wave leaves through a 'forced' edge WHILE it is injecting (wall at the far end) (827.416183ms)
+✖ open edge: the mean level returns to zero after a pulse (no drift) (13497.100371ms)
+✖ 'sponge' edge: the edge row is not frozen and does not feed the basin (6128.526903ms)
+✔ oblique exit of a steady plane wave at 45°: open vs sponge (diagnostic with loose bounds) (13166.451555ms)
+✖ deep edge cell whose interior neighbour is dry land: the sea stays at rest (66.832813ms)
+✖ broadband: same seed → identical signal; another seed → different (230.434797ms)
+✖ broadband: rms = A/√2 over the repeat time, lines only inside [Tmin, Tmax], equal amplitudes (678.689234ms)
+✖ broadband: the interior sees the same signal delayed by distance/c (it really enters) (371.181805ms)
+✖ chirp: amplitude A, period sweeps from Tmax to Tmin (675.981026ms)
+✖ sine: wave train of N periods is measured along the wave (ends cleanly), 'wave_ramp_periods' softens the start (157.448512ms)
+  Δx=12.5 m: T/T(4L)=1.147, Q=2.3
+✖ harbour at Δx = 12.5 m: same period and Q as the coarser grids (Q ≈ 25, was 2.3) (23698.982738ms)
+  Δx=100 m: T/T(4L)=1.021, Q=7.8
+  Δx=50 m: T/T(4L)=1.040, Q=4.5
+  Δx=25 m: T/T(4L)=1.094, Q=2.9
+  ν=5 m²/s: Q = 7.8 / 4.5 / 2.9 (Δx = 100 / 50 / 25 m)
+✖ harbour: quarter-wave period and grid-independent Q (default parameters) (20362.577472ms)
+✖ harbour: Q with fixed ν = 5 m²/s (free slip) and with ν = 0, for reference (18588.304542ms)
+  loader: function 0.736 ms/step, vm 15.174 ms/step (x20.6); max|Δ| = 0; max|η| = 3.293 m
+✔ loader: new Function == vm (bit-identical) and faster (6384.947146ms)
+✖ maps: max, min and arrival time of a packet in a channel (271.932911ms)
+✖ maps: never-wet land is NaN; reset clears the maps (40.802991ms)
+✖ modal map: first seiche of a closed basin → amplitude A·|cos(πx/L)|, phase 0 / π (161.481454ms)
+✖ modal map of a forced standing wave: amplitude 2A at the wall, node at λ/4 (363.355448ms)
+  bearing 30°: measured 29.95° (error -0.05°, rms of local direction 0.29°); amplitude/A mean 1.002 [0.981 … 1.020]; c = 14.008 m/s (√(gh) = 14.007)
+  bearing 45°: measured 45.02° (error 0.02°, rms of local direction 0.35°); amplitude/A mean 1.003 [0.975 … 1.029]; c = 14.016 m/s (√(gh) = 14.007)
+  bearing 60°: measured 60.08° (error 0.08°, rms of local direction 0.28°); amplitude/A mean 0.998 [0.981 … 1.017]; c = 14.007 m/s (√(gh) = 14.007)
+  bearing 30°, t = 301 s: |η − plane wave|/A max 1.251, rms 0.4202; max |η|/A more than λ/4 ahead of the front 1.2515
+  bearing 45°, t = 301 s: |η − plane wave|/A max 1.844, rms 0.6547; max |η|/A more than λ/4 ahead of the front 1.1601
+  bearing 60°, t = 301 s: |η − plane wave|/A max 1.938, rms 0.6886; max |η|/A more than λ/4 ahead of the front 1.2495
+✔ oblique wave through two forced edges, bearing 30°: one straight front, amplitude A, c = √(gh) (6506.692472ms)
+✔ oblique wave through two forced edges, bearing 45°: one straight front, amplitude A, c = √(gh) (6442.410093ms)
+✔ oblique wave through two forced edges, bearing 60°: one straight front, amplitude A, c = √(gh) (6064.703318ms)
+✖ oblique start-up, bearing 30°: a single front, nothing ahead of it (1130.283208ms)
+✖ oblique start-up, bearing 45°: a single front, nothing ahead of it (1109.934271ms)
+✖ oblique start-up, bearing 60°: a single front, nothing ahead of it (1089.116793ms)
+  walls: η centre = 0.0000 m, ΔV/V = 0.0e+0
+  south open: η centre = 0.0000 m (IB 0.1989), overshoot max 0.0000 m
+  south sponge: η centre = 0.0000 m (IB 0.1989), overshoot max 0.0000 m
+  south forced (A = 0), sponge_width 12: η centre = 0.0660 m (IB 0.1989), overshoot max 0.0736 m
+  south forced (A = 0), sponge_width 2: η centre = 0.6768 m (IB 0.1989), overshoot max 0.6768 m
+  south forced but the wave leaves (bearing 180°): η centre = 0.0000 m (IB 0.1989), overshoot max 0.0000 m
+  south forced with a wave (A = 0.1 m, T = 10 min): mean level: η centre = 0.0662 m (IB 0.1989), overshoot max 0.1989 m
+  Fr=0.5: η = 0.0000 m, a/(1−Fr²) = 0.0398 m (a = 0.0298), ratio 0.000
+  heading 90°: η = 0.0000 m, theory 0.0829, ratio 0.000
+  no friction: η = 0.0000 m (theory 0.1919, ratio 0.000); default friction: 0.0000 m (ratio 0.000)
+  η centre 0.0000 m, near the edge 0.0000 m, difference 0.0000 (IB 0.1989)
+  behind the front 0.0000 m (theory 0.0099), between front and free wave 0.0000 m (theory -0.0298), beyond 0.00000 m
+✔ uniform pressure, four walls: no response and no mass change (physically correct) (2276.387865ms)
+✖ uniform pressure −20 hPa, south open: inverted barometer 0.1989 m (2037.045047ms)
+✖ uniform pressure −20 hPa, south sponge: inverted barometer 0.1989 m (2310.568755ms)
+✖ uniform pressure −20 hPa, south forced (A = 0), sponge_width 12: inverted barometer 0.1989 m (2339.594594ms)
+✖ uniform pressure −20 hPa, south forced (A = 0), sponge_width 2: inverted barometer 0.1989 m (2241.744406ms)
+✖ uniform pressure −20 hPa, south forced but the wave leaves (bearing 180°): inverted barometer 0.1989 m (1990.34721ms)
+✖ uniform pressure −20 hPa, south forced with a wave (A = 0.1 m, T = 10 min): mean level: inverted barometer 0.1989 m (2514.57165ms)
+✖ moving pressure: forced wave a/(1 − Fr²) for Fr = 0.5, 0.8, 1.5 (eastward) (2521.922815ms)
+✖ moving pressure: same answer heading E, W, N and S (no sign slip on the y axis) (1591.997629ms)
+✖ moving pressure at Fr = 1 (Proudman resonance): linear growth 0.429·a·X/w (2810.26784ms)
+✖ static gaussian low (speed 0) in an open channel: local inverted barometer (2428.810216ms)
+✖ pressure front (shape "front") started at rest, Fr = 0.5: forced step + the two free waves (610.198498ms)
+✖ probes: regular sampling, values equal to the fields, t = t0 + m·dt (108.817951ms)
+✖ probes: incremental chunks in the ticks reproduce getSeries exactly (real loop, slow consumer) (302.653606ms)
+✖ probes: decimation ×2 at the cap keeps exact times and loses no history (0.274991ms)
+✖ probes: reset clears the record and keeps the list; signal = incident wave at the reference corner (56.978687ms)
+✖ probes: setProbes before init (fresh worker) and after dispose is applied by the next init (13.886493ms)
+  ran to t=60.0 s; 150 ms after reset: t=126.3641163790455 s, running=true
+✖ reset while running: the worker stops and stays at t = 0 (278.745164ms)
+  120 ms after re-init: t=115.0986812349227 s, running=true
+✖ init while running: the old loop stops (a new domain does not start by itself) (182.782221ms)
+✖ pause stops the clock; step advances exactly n steps (144.291833ms)
+✖ dispose: stops, drops the state, ignores run until the next init; gen tags (42.307657ms)
+  factor 200 → measured 819 simulated s per real s
+✖ speed: factor mode follows the requested simulated-seconds-per-real-second (502.239156ms)
+  batch (default) 835× real time, max 839×
+✖ speed: 'max' is faster than the default 'batch' mode on a small grid (601.351851ms)
+✖ tick keeps its historical shape (eta, u, v ArrayBuffers, simTime, dt) plus optional fields (0.55435ms)
+✖ the gaussian initial condition is never placed on land (1.107377ms)
+  A closed beach to +2 m, gaussian 1 m: dt=1.0709 s, 5603 steps, NaN=false, max|η|=0.998 m, max|u|=2.64 m/s, Froude caps=83, clamp volume=0.00e+0 m³, ΔV/V=-5.90e-4
+  B beach, forced S A=0.5 m T=10 min: dt=1.0709 s, 3362 steps, NaN=false, max|η|=1.224 m, max|u|=4.97 m/s, Froude caps=8640, clamp volume=0.00e+0 m³, ΔV/V=2.32e-2
+  C beach, forced S A=2 m T=5 min: dt=1.0709 s, 3362 steps, NaN=false, max|η|=5.215 m, max|u|=8.51 m/s, Froude caps=20247, clamp volume=0.00e+0 m³, ΔV/V=6.47e-2
+  D step 200→1 m, forced S A=0.5 m T=10 min: dt=0.2395 s, 15034 steps, NaN=false, max|η|=1.845 m, max|u|=4.81 m/s, Froude caps=323438, clamp volume=3.27e+4 m³, ΔV/V=2.10e-3
+  E step 200→1 m, forced S A=2 m T=2 min: dt=0.2395 s, 15034 steps, NaN=false, max|η|=6.129 m, max|u|=7.97 m/s, Froude caps=431391, clamp volume=1.72e+5 m³, ΔV/V=9.39e-3
+  F random bathymetry −29…+1 m, gaussian 1 m: dt=0.6288 s, 9541 steps, NaN=false, max|η|=0.999 m, max|u|=20.00 m/s, Froude caps=15355, clamp volume=7.78e+2 m³, ΔV/V=-4.59e-3
+  G flat 0.2 m, gaussian 0.5 m: dt=3.3864 s, 1772 steps, NaN=false, max|η|=0.499 m, max|u|=0.61 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=-4.70e-10
+  H flat 0.2 m, wind 40 m/s from W (closed): dt=3.3864 s, 1772 steps, NaN=false, max|η|=0.200 m, max|u|=0.88 m/s, Froude caps=0, clamp volume=4.42e+2 m³, ΔV/V=-9.57e-1
+  I gaussian −3 m over 2 m: dt=2.3946 s, 2506 steps, NaN=false, max|η|=2.380 m, max|u|=5.13 m/s, Froude caps=0, clamp volume=1.08e+2 m³, ΔV/V=2.37e-6
+  J cells of 1 m, h = 5 m, gaussian 0.5 m: dt=0.0303 s, 1981 steps, NaN=false, max|η|=0.498 m, max|u|=0.19 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=8.99e-11
+  J2 cells of 1 m, h = 1 m, ν = 5 m²/s: dt=0.0677 s, 886 steps, NaN=false, max|η|=0.297 m, max|u|=0.21 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=6.99e-12
+  J3 cells of 2 m, h = 5 m, ν = 5 m²/s: dt=0.0606 s, 1981 steps, NaN=false, max|η|=0.498 m, max|u|=0.19 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=-5.42e-11
+  J4 cells 0.37 × 0.21 m, h = 0.5 m: dt=0.0142 s, 1406 steps, NaN=true, max|η|=5.855129371385643e+30 m, max|u|=20.00 m/s, Froude caps=2007174, clamp volume=Infinity m³, ΔV/V=NaN
+  K lake at rest, island + beach, 8 000 steps: dt=1.1973 s, 13364 steps, NaN=false, max|η|=0.000 m, max|u|=0.00 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=0.00e+0
+  L period 0.1 min, forced S A=0.4 m: dt=1.0709 s, 560 steps, NaN=false, max|η|=0.399 m, max|u|=0.38 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=-2.37e-5
+  M Portocolom-like 10.64 × 11.75 m, forced S+E: dt=0.1387 s, 10816 steps, NaN=false, max|η|=1.981 m, max|u|=6.44 m/s, Froude caps=32243, clamp volume=1.79e+3 m³, ΔV/V=1.11e-2
+✖ robust: A closed beach to +2 m, gaussian 1 m (2064.238413ms)
+✔ robust: B beach, forced S A=0.5 m T=10 min (1286.6639ms)
+✔ robust: C beach, forced S A=2 m T=5 min (1443.774479ms)
+✔ robust: D step 200→1 m, forced S A=0.5 m T=10 min (6570.855705ms)
+✔ robust: E step 200→1 m, forced S A=2 m T=2 min (6546.467017ms)
+✔ robust: F random bathymetry −29…+1 m, gaussian 1 m (4294.259746ms)
+✔ robust: G flat 0.2 m, gaussian 0.5 m (727.894813ms)
+✖ robust: H flat 0.2 m, wind 40 m/s from W (closed) (480.954885ms)
+✔ robust: I gaussian −3 m over 2 m (995.728681ms)
+✔ robust: J cells of 1 m, h = 5 m, gaussian 0.5 m (765.747125ms)
+✔ robust: J2 cells of 1 m, h = 1 m, ν = 5 m²/s (355.298235ms)
+✔ robust: J3 cells of 2 m, h = 5 m, ν = 5 m²/s (744.359729ms)
+✖ robust: J4 cells 0.37 × 0.21 m, h = 0.5 m (569.209866ms)
+✔ robust: K lake at rest, island + beach, 8 000 steps (4817.547371ms)
+✔ robust: L period 0.1 min, forced S A=0.4 m (243.926149ms)
+✔ robust: M Portocolom-like 10.64 × 11.75 m, forced S+E (8058.566293ms)
+✖ robust: invalid grid (dx = 0) is rejected with an error message, not a hang (0.3932ms)
+  83 ticks in 300 ms, simTime 93.4 s
+  after reset: 73 more ticks in 200 ms, last simTime 105.96594952490842
+✖ worker thread: init → run → ticks → reset (stops) → dispose, with transferred buffers (629.53971ms)
+  wind FROM W (270°): slope east−west 1.648e-5, south−north -6.295e-13 (theory ±6.713e-6); max |ΔV/V| = 8.4e-1
+  wind FROM E (90°): slope east−west -1.386e-6, south−north 1.018e-12 (theory ±6.713e-6); max |ΔV/V| = 2.7e+0
+  wind FROM N (0°): slope east−west -3.043e-15, south−north -6.707e-6 (theory ±6.713e-6); max |ΔV/V| = 1.7e-10
+  wind FROM S (180°): slope east−west -1.403e-15, south−north 6.707e-6 (theory ±6.713e-6); max |ΔV/V| = 3.3e-11
+  η NE corner -3.8313 m, SW corner -3.8288 m
+✖ wind from 270° (W): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (2249.665185ms)
+✖ wind from 90° (E): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (2149.270529ms)
+✖ wind from 0° (N): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (2309.241802ms)
+✖ wind from 180° (S): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (2267.340789ms)
+✖ wind from 225° (SW): both components, water piles up in the NE corner (2165.322963ms)
+ℹ tests 83
+ℹ suites 0
+ℹ pass 24
+ℹ fail 59
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40312.815509
+
+✖ failing tests:
+
+test at test/analytic.test.mjs:32:1
+✖ Merian: no bias when refining (the viscosity no longer speeds the wave up) (79.653446ms)
+  AssertionError [ERR_ASSERTION]: period error -0.010080097675220556 at dx=10
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/analytic.test.mjs:37:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/analytic.test.mjs:48:1
+✖ Merian on a non-square, non-integer grid (Δx = 10.64 m, Δy = 11.75 m), along x and along y (157.580228ms)
+  AssertionError [ERR_ASSERTION]: period error -0.009687596056680903 along x
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/analytic.test.mjs:52:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/analytic.test.mjs:70:1
+✖ celerity: a packet travels at √(gh) within 0.5 % (1137.690831ms)
+  AssertionError [ERR_ASSERTION]: celerity error 0.010190199115617471
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/analytic.test.mjs:74:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/analytic.test.mjs:106:1
+✖ Green's law with DEFAULT friction (diagnostic of the depth-dependent friction) (2705.273683ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(r.ratio / r.theory > 1 - tol && r.ratio / r.theory < 1.01)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/analytic.test.mjs:112:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/boundaries.test.mjs:27:3
+✖ reflection at normal incidence, 'open': |R| < 3 % for every Δx and depth (4406.382208ms)
+  AssertionError [ERR_ASSERTION]: R = 0.044544905540533364
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/boundaries.test.mjs:31:14)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/boundaries.test.mjs:27:3
+✖ reflection at normal incidence, 'sponge': |R| < 5 % for every Δx and depth (1027.588123ms)
+  AssertionError [ERR_ASSERTION]: R = -0.5894953850656748
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/boundaries.test.mjs:31:14)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/boundaries.test.mjs:36:1
+✖ reflection of an outgoing wave at a 'forced' edge once the wave train has ended: |R| < 3 % (1107.935552ms)
+  AssertionError [ERR_ASSERTION]: R = -0.45259748056256244
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/boundaries.test.mjs:41:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/boundaries.test.mjs:68:1
+✖ open edge: the mean level returns to zero after a pulse (no drift) (13497.100371ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(Math.abs(out[1]) < 0.002 && Math.abs(out[2]) < 0.001)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/boundaries.test.mjs:76:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/boundaries.test.mjs:79:1
+✖ 'sponge' edge: the edge row is not frozen and does not feed the basin (6128.526903ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(Math.abs(edge) < 0.005 && Math.abs(m) < 0.005)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/boundaries.test.mjs:87:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/boundaries.test.mjs:121:1
+✖ deep edge cell whose interior neighbour is dry land: the sea stays at rest (66.832813ms)
+  AssertionError [ERR_ASSERTION]: wall: water set in motion from rest (η 5.599999904632568, u 20)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/boundaries.test.mjs:133:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/broadband.test.mjs:24:1
+✖ broadband: same seed → identical signal; another seed → different (230.434797ms)
+  TypeError: Cannot read properties of undefined (reading 'wave')
+      at runBB (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:16:36)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:25:13)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+
+test at test/broadband.test.mjs:31:1
+✖ broadband: rms = A/√2 over the repeat time, lines only inside [Tmin, Tmax], equal amplitudes (678.689234ms)
+  TypeError: Cannot read properties of undefined (reading 'wave')
+      at runBB (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:16:36)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:32:17)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+
+test at test/broadband.test.mjs:46:1
+✖ broadband: the interior sees the same signal delayed by distance/c (it really enters) (371.181805ms)
+  TypeError: Cannot read properties of undefined (reading 'wave')
+      at runBB (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:16:36)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:47:24)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at test/broadband.test.mjs:56:1
+✖ chirp: amplitude A, period sweeps from Tmax to Tmin (675.981026ms)
+  TypeError: Cannot read properties of undefined (reading 'wave')
+      at runBB (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:16:36)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:57:17)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at test/broadband.test.mjs:67:1
+✖ sine: wave train of N periods is measured along the wave (ends cleanly), 'wave_ramp_periods' softens the start (157.448512ms)
+  TypeError: Cannot read properties of undefined (reading 'wave')
+      at runBB (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:16:36)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/broadband.test.mjs:68:17)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at test/harbour-fine.test.mjs:7:1
+✖ harbour at Δx = 12.5 m: same period and Q as the coarser grids (Q ≈ 25, was 2.3) (23698.982738ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(r.ratio > 1.0 && r.ratio < 1.06)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/harbour-fine.test.mjs:10:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/harbour.test.mjs:13:1
+✖ harbour: quarter-wave period and grid-independent Q (default parameters) (20362.577472ms)
+  AssertionError [ERR_ASSERTION]: Q = 7.78894174539422 at dx=100, mean 5.0721905312481566
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/harbour.test.mjs:19:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/harbour.test.mjs:24:1
+✖ harbour: Q with fixed ν = 5 m²/s (free slip) and with ν = 0, for reference (18588.304542ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(Math.abs(q / Qm - 1) < 0.15)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/harbour.test.mjs:29:32)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/maps.test.mjs:9:1
+✖ maps: max, min and arrival time of a packet in a channel (271.932911ms)
+  TypeError: Cannot read properties of undefined (reading 'requestId')
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/maps.test.mjs:21:18)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+
+test at test/maps.test.mjs:33:1
+✖ maps: never-wet land is NaN; reset clears the maps (40.802991ms)
+  TypeError: Cannot read properties of undefined (reading 'etaMax')
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/maps.test.mjs:37:28)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
+
+test at test/maps.test.mjs:43:1
+✖ modal map: first seiche of a closed basin → amplitude A·|cos(πx/L)|, phase 0 / π (161.481454ms)
+  TypeError: Cannot read properties of undefined (reading 'modal')
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/maps.test.mjs:53:29)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at test/maps.test.mjs:72:1
+✖ modal map of a forced standing wave: amplitude 2A at the wall, node at λ/4 (363.355448ms)
+  TypeError: Cannot read properties of undefined (reading 'modal')
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/maps.test.mjs:77:21)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at test/oblique.test.mjs:96:3
+✖ oblique start-up, bearing 30°: a single front, nothing ahead of it (1130.283208ms)
+  AssertionError [ERR_ASSERTION]: water moving ahead of the front: 1.2514843046665192·A
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/oblique.test.mjs:99:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/oblique.test.mjs:96:3
+✖ oblique start-up, bearing 45°: a single front, nothing ahead of it (1109.934271ms)
+  AssertionError [ERR_ASSERTION]: water moving ahead of the front: 1.1601274460554123·A
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/oblique.test.mjs:99:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/oblique.test.mjs:96:3
+✖ oblique start-up, bearing 60°: a single front, nothing ahead of it (1089.116793ms)
+  AssertionError [ERR_ASSERTION]: water moving ahead of the front: 1.2494571506977081·A
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/oblique.test.mjs:99:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:36:3
+✖ uniform pressure −20 hPa, south open: inverted barometer 0.1989 m (2037.045047ms)
+  AssertionError [ERR_ASSERTION]: level 0
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:46:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:36:3
+✖ uniform pressure −20 hPa, south sponge: inverted barometer 0.1989 m (2310.568755ms)
+  AssertionError [ERR_ASSERTION]: level 0
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:46:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:36:3
+✖ uniform pressure −20 hPa, south forced (A = 0), sponge_width 12: inverted barometer 0.1989 m (2339.594594ms)
+  AssertionError [ERR_ASSERTION]: level 0.06601068377494812
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:46:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:36:3
+✖ uniform pressure −20 hPa, south forced (A = 0), sponge_width 2: inverted barometer 0.1989 m (2241.744406ms)
+  AssertionError [ERR_ASSERTION]: level 0.6767559051513672
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:46:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:36:3
+✖ uniform pressure −20 hPa, south forced but the wave leaves (bearing 180°): inverted barometer 0.1989 m (1990.34721ms)
+  AssertionError [ERR_ASSERTION]: level 0
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:46:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:36:3
+✖ uniform pressure −20 hPa, south forced with a wave (A = 0.1 m, T = 10 min): mean level: inverted barometer 0.1989 m (2514.57165ms)
+  AssertionError [ERR_ASSERTION]: level 0.06616588159382025
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:46:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:70:1
+✖ moving pressure: forced wave a/(1 − Fr²) for Fr = 0.5, 0.8, 1.5 (eastward) (2521.922815ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(Math.abs(r.eta / r.theory - 1) < 0.01)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:74:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:78:1
+✖ moving pressure: same answer heading E, W, N and S (no sign slip on the y axis) (1591.997629ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(Math.abs(r.eta / r.theory - 1) < 0.01)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:82:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:86:1
+✖ moving pressure at Fr = 1 (Proudman resonance): linear growth 0.429·a·X/w (2810.26784ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(Math.abs(r0.eta / r0.theory - 1) < 0.05)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:89:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:93:1
+✖ static gaussian low (speed 0) in an open channel: local inverted barometer (2428.810216ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(Math.abs((centre - edge) / IB - 1) < 0.02)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:99:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/pressure.test.mjs:103:1
+✖ pressure front (shape "front") started at rest, Fr = 0.5: forced step + the two free waves (610.198498ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(Math.abs(behind / (a / (2 * (1 + Fr))) - 1) < 0.03)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/pressure.test.mjs:113:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/probes.test.mjs:33:1
+✖ probes: regular sampling, values equal to the fields, t = t0 + m·dt (108.817951ms)
+  TypeError: Cannot read properties of undefined (reading 'requestId')
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/probes.test.mjs:43:18)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+
+test at test/probes.test.mjs:56:1
+✖ probes: incremental chunks in the ticks reproduce getSeries exactly (real loop, slow consumer) (302.653606ms)
+  TypeError: Cannot read properties of undefined (reading 'n')
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/probes.test.mjs:71:45)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at test/probes.test.mjs:86:1
+✖ probes: decimation ×2 at the cap keeps exact times and loses no history (0.274991ms)
+  Error: makeSolver: patch did not apply
+      at makeSolver (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/swe-harness.mjs:59:26)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/probes.test.mjs:89:13)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at test/probes.test.mjs:112:1
+✖ probes: reset clears the record and keeps the list; signal = incident wave at the reference corner (56.978687ms)
+  TypeError: Cannot read properties of undefined (reading 'dt')
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/probes.test.mjs:117:21)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at test/probes.test.mjs:124:1
+✖ probes: setProbes before init (fresh worker) and after dispose is applied by the next init (13.886493ms)
+  TypeError: Cannot read properties of undefined (reading 'probes')
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/probes.test.mjs:132:18)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at test/protocol.test.mjs:12:1
+✖ reset while running: the worker stops and stays at t = 0 (278.745164ms)
+  AssertionError [ERR_ASSERTION]: worker still running after reset
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/protocol.test.mjs:23:10)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/protocol.test.mjs:31:1
+✖ init while running: the old loop stops (a new domain does not start by itself) (182.782221ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/protocol.test.mjs:39:10)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/protocol.test.mjs:43:1
+✖ pause stops the clock; step advances exactly n steps (144.291833ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(Math.abs(s.view().simTime - (t0 + 7 * dt)) < 1e-6 * (t0 + 1))
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/protocol.test.mjs:51:10)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protocol.test.mjs:55:1
+✖ dispose: stops, drops the state, ignores run until the next init; gen tags (42.307657ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(s.messages.some(m => m.type === 'disposed'))
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/protocol.test.mjs:61:10)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protocol.test.mjs:74:1
+✖ speed: factor mode follows the requested simulated-seconds-per-real-second (502.239156ms)
+  AssertionError [ERR_ASSERTION]: rate 818.5634206158032
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/protocol.test.mjs:83:10)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protocol.test.mjs:88:1
+✖ speed: 'max' is faster than the default 'batch' mode on a small grid (601.351851ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(rm > 2 * rb)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/protocol.test.mjs:98:10)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protocol.test.mjs:101:1
+✖ tick keeps its historical shape (eta, u, v ArrayBuffers, simTime, dt) plus optional fields (0.55435ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(typeof t.gen === 'number' && t.diag && typeof t.diag.capCount === 'number')
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/protocol.test.mjs:107:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/protocol.test.mjs:110:1
+✖ the gaussian initial condition is never placed on land (1.107377ms)
+  AssertionError [ERR_ASSERTION]: 34 land cells start with water on them
+  
+  34 !== 0
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/protocol.test.mjs:114:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at runNextTicks (node:internal/process/task_queues:65:5)
+      at process.processTimers (node:internal/timers:538:9)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 34,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/robust.test.mjs:52:3
+✖ robust: A closed beach to +2 m, gaussian 1 m (2064.238413ms)
+  AssertionError [ERR_ASSERTION]: ΔV/V -0.0005895595683465984
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/robust.test.mjs:57:40)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/robust.test.mjs:52:3
+✖ robust: H flat 0.2 m, wind 40 m/s from W (closed) (480.954885ms)
+  AssertionError [ERR_ASSERTION]: ΔV/V -0.9569927944666571
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/robust.test.mjs:57:40)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/robust.test.mjs:52:3
+✖ robust: J4 cells 0.37 × 0.21 m, h = 0.5 m (569.209866ms)
+  AssertionError [ERR_ASSERTION]: NaN
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/robust.test.mjs:55:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/robust.test.mjs:61:1
+✖ robust: invalid grid (dx = 0) is rejected with an error message, not a hang (0.3932ms)
+  AssertionError [ERR_ASSERTION]: no error message
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/robust.test.mjs:64:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/thread.test.mjs:19:1
+✖ worker thread: init → run → ticks → reset (stops) → dispose, with transferred buffers (629.53971ms)
+  AssertionError [ERR_ASSERTION]: ticks keep arriving after reset
+  
+  178 !== 105
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/thread.test.mjs:53:10)
+      at async Test.run (node:internal/test_runner/test:1125:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 178,
+    expected: 105,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/wind.test.mjs:32:3
+✖ wind from 270° (W): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (2249.665185ms)
+  AssertionError [ERR_ASSERTION]: slope 2.454× theory (145.44 %)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/wind.test.mjs:37:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/wind.test.mjs:32:3
+✖ wind from 90° (E): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (2149.270529ms)
+  AssertionError [ERR_ASSERTION]: slope 0.207× theory (-79.35 %)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/wind.test.mjs:37:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/wind.test.mjs:32:3
+✖ wind from 0° (N): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (2309.241802ms)
+  AssertionError [ERR_ASSERTION]: water piles up on the wrong side (slope -0.0000067073996088116395)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/wind.test.mjs:36:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/wind.test.mjs:32:3
+✖ wind from 180° (S): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (2267.340789ms)
+  AssertionError [ERR_ASSERTION]: water piles up on the wrong side (slope -0.000006707400874411751)
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/wind.test.mjs:36:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/wind.test.mjs:43:1
+✖ wind from 225° (SW): both components, water piles up in the NE corner (2165.322963ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(ne > 0.01 && sw < -0.01)
+  
+      at TestContext.<anonymous> (file:///tmp/claude-1000/s/369820138974/scratchpad/w-solver/test/wind.test.mjs:48:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

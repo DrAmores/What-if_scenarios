@@ -1,0 +1,70 @@
+// Iconos propios: trazo de 1,6 px sobre rejilla de 20, extremos redondeados. Sin librerías.
+const P = {
+  play:    <path d="M6.5 4.2v11.6L16 10z" fill="currentColor" stroke="none" />,
+  pause:   <><rect x="5.5" y="4.5" width="3.2" height="11" rx=".8" fill="currentColor" stroke="none" /><rect x="11.3" y="4.5" width="3.2" height="11" rx=".8" fill="currentColor" stroke="none" /></>,
+  step:    <><path d="M5 4.5v11l7.5-5.5z" fill="currentColor" stroke="none" /><path d="M15 4.5v11" /></>,
+  reset:   <><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1" /><path d="M4 3.5v3h3" /></>,
+  undo:    <><path d="M7 6.5 3.8 9.7 7 12.9" /><path d="M4.2 9.7h7.3a4 4 0 0 1 0 8H9" transform="translate(0 -2.6)" /></>,
+  redo:    <><path d="M13 6.5l3.2 3.2-3.2 3.2" /><path d="M15.8 9.7H8.5a4 4 0 0 0 0 8H11" transform="translate(0 -2.6)" /></>,
+  dig:     <><path d="M3 6.5h4.2c.9 3.4 2 5.2 2.8 5.2s1.9-1.8 2.8-5.2H17" /><path d="M10 15.5v-1.6M7.9 14.9l2.1 1.6 2.1-1.6" /></>,
+  build:   <><path d="M3 13.5h4.2c.9-3.4 2-5.2 2.8-5.2s1.9 1.8 2.8 5.2H17" /><path d="M10 3.5v1.6M7.9 5.1 10 3.5l2.1 1.6" /></>,
+  flatten: <><path d="M3 12.5h14" /><path d="M5 8.2c1.2-1.5 2.3-1.5 3.4 0s2.2 1.5 3.3 0 2.2-1.5 3.3 0" strokeDasharray="1.2 2" /></>,
+  // herramientas de batimetría (pinceles · formas · lectura) y zoom del mapa
+  smooth:  <><path d="M3 7.2 5.3 5l2.4 2.6L10 5l2.3 2.6L14.7 5 17 7.2" /><path d="M3 13.8c2.3-1.6 4.7-1.6 7 0s4.7 1.6 7 0" /></>,
+  setdepth:<><path d="M3 4.500h14" /><path d="M10 7v6M7.800 11 10 13.200l2.200-2.200" /><path d="M5.500 16h9" /></>,
+  picker:  <><path d="m11.200 6.300 2.500 2.500" /><path d="M12.400 5.100l1.300-1.300a1.770 1.770 0 0 1 2.500 2.500l-1.300 1.300" /><path d="M11.800 8.200 6.200 13.800 4 16l2.200-2.200" /><path d="m10 6.400 3.600 3.600" /></>,
+  line:    <><path d="m5.800 14.200 8.400-8.400" strokeWidth="2.600" /><circle cx="4.500" cy="15.500" r="1.700" fill="currentColor" stroke="none" /><circle cx="15.500" cy="4.500" r="1.700" fill="currentColor" stroke="none" /></>,
+  rect:    <><rect x="4" y="5.500" width="12" height="9" rx=".6" /><path d="M4 5.500v.1M16 5.500v.1M4 14.500v.1M16 14.500v.1" strokeWidth="3.200" /></>,
+  polygon: <><path d="M4.500 8.500 10.500 4l5 4.500-2 7h-7.500z" /><path d="M4.500 8.500v.1M10.500 4v.1M15.500 8.500v.1M13.500 15.500v.1M6 15.500v.1" strokeWidth="3.200" /></>,
+  wand:    <><path d="m4 16 7.500-7.500" /><path d="M14 3.500v3.400M12.300 5.200h3.400" /><path d="M16.200 9.800v2.400M15 11h2.400" /><path d="M8.300 3.800v2M7.300 4.800h2" /></>,
+  profile: <><path d="M3 5.500h14" strokeDasharray="1.500 2.500" /><path d="M3 8.500c2.500 0 2.200 6.500 5 6.500 2.200 0 2-3.500 4-3.500s2.200-3 5-3" /></>,
+  eraser:  <><path d="M8.300 15.500 4 11.200l6.700-6.700 5.300 5.300-5.700 5.700z" /><path d="m7.300 7.900 5.300 5.300" /><path d="M8.300 15.500H16" /></>,
+  compare: <><circle cx="10" cy="10" r="6.500" /><path d="M10 3.500a6.500 6.500 0 0 1 0 13z" fill="currentColor" stroke="none" /></>,
+  isobath: <><path d="M10 3.500c4 0 6.500 2.400 6.500 6s-2.800 7-6.800 7S3.500 13.400 3.500 10 6 3.500 10 3.500z" /><path d="M10 7.500c1.800 0 3 1 3 2.600s-1.400 2.900-3.200 2.900S7 11.700 7 10.200 8.200 7.500 10 7.500z" /></>,
+  history: <><path d="M4.500 10a5.500 5.500 0 1 0 1.800-4.100" /><path d="M4 3.500v3h3" /><path d="M10 7.200V10l2 1.400" /></>,
+  zoomIn:  <><circle cx="8.800" cy="8.800" r="5" /><path d="m12.600 12.600 3.900 3.900M8.800 6.700v4.200M6.700 8.800h4.200" /></>,
+  zoomOut: <><circle cx="8.800" cy="8.800" r="5" /><path d="m12.600 12.600 3.900 3.900M6.700 8.800h4.200" /></>,
+  fit:     <path d="M4 7.500V4h3.500M12.500 4H16v3.500M16 12.500V16h-3.500M7.500 16H4v-3.500" />,
+  probe:   <><circle cx="10" cy="8.5" r="3" /><path d="M10 11.5v5" /><path d="M7 16.5h6" /></>,
+  record:  <circle cx="10" cy="10" r="4.5" fill="currentColor" stroke="none" />,
+  stop:    <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" fill="currentColor" stroke="none" />,
+  image:   <><rect x="3.5" y="4.5" width="13" height="11" rx="1.5" /><path d="m4 13.5 3.5-3.5 3 3 2-2 3.5 3.5" /><circle cx="12.7" cy="7.8" r="1" /></>,
+  download:<><path d="M10 3.5v8.5M6.7 8.8 10 12.1l3.3-3.3" /><path d="M4 15.5h12" /></>,
+  open:    <><path d="M3.5 15V5.5h4.2l1.5 1.8h7.3V15z" /></>,
+  save:    <><path d="M4.5 4.5h9l2 2v9h-11z" /><path d="M7 4.5v3.5h5V4.5M7 15.5v-4h6v4" /></>,
+  help:    <><circle cx="10" cy="10" r="6.5" /><path d="M8 8.2a2 2 0 1 1 2.9 1.8c-.6.3-.9.7-.9 1.4" /><path d="M10 13.7v.1" /></>,
+  sun:     <><circle cx="10" cy="10" r="3" /><path d="M10 3v1.6M10 15.4V17M3 10h1.6M15.4 10H17M5.05 5.05l1.1 1.1M13.85 13.85l1.1 1.1M5.05 14.95l1.1-1.1M13.85 6.15l1.1-1.1" /></>,
+  moon:    <path d="M15.5 11.8A6 6 0 0 1 8.2 4.5a6 6 0 1 0 7.3 7.3z" />,
+  close:   <path d="m5.5 5.5 9 9M14.5 5.5l-9 9" />,
+  chevron: <path d="m7.5 5 5 5-5 5" />,
+  back:    <path d="M11.5 5 6.5 10l5 5M7 10h9" />,
+  plus:    <path d="M10 4.5v11M4.5 10h11" />,
+  trash:   <><path d="M4.5 6.5h11M8 6.5V4.8h4v1.7M6 6.5l.6 9h6.8l.6-9" /></>,
+  wind:    <><path d="M3 8h8.2a2.2 2.2 0 1 0-2.1-2.9" /><path d="M3 11.5h11.5a2.2 2.2 0 1 1-2.1 2.9" /></>,
+  wave:    <path d="M2.5 10c1.9 0 1.9-3.5 3.75-3.5S8.1 13.5 10 13.5s1.9-7 3.75-7S15.6 10 17.5 10" />,
+  pressure:<><circle cx="10" cy="10" r="6.5" /><path d="M10 10l3-3.2" /><path d="M10 5v1M5 10h1M14 10h1" /></>,
+  boundary:<><rect x="4" y="4" width="12" height="12" rx="1" strokeDasharray="2.4 2" /><path d="M4 16h12" /></>,
+  physics: <><path d="M4 16c2-8 4-8 6 0s4-8 6-12" /></>,
+  eye:     <><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" /><circle cx="10" cy="10" r="2.2" /></>,
+  warn:    <><path d="M10 3.5 17 15.5H3z" /><path d="M10 8v3.6M10 13.6v.1" /></>,
+  info:    <><circle cx="10" cy="10" r="6.5" /><path d="M10 9v4.5M10 6.6v.1" /></>,
+  check:   <path d="m4.5 10.5 3.5 3.5 7.5-8" />,
+  chart:   <><path d="M3.5 4v12h13" /><path d="M5.5 12.5c1.5 0 1.5-5 3-5s1.5 4 3 4 1.5-6 3-6" /></>,
+  globe:   <><circle cx="10" cy="10" r="6.5" /><path d="M3.5 10h13M10 3.5c2.2 2 2.2 11 0 13M10 3.5c-2.2 2-2.2 11 0 13" /></>,
+  layers:  <><path d="m10 3.5 6.5 3.5L10 10.500 3.500 7z" /><path d="m3.500 10.500 6.500 3.500 6.500-3.500" /></>,
+  target:  <><circle cx="10" cy="10" r="5.5" /><path d="M10 2.500v3M10 14.500v3M2.500 10h3M14.500 10h3" /></>,
+  panel:   <><rect x="3.500" y="4.500" width="13" height="11" rx="1.500" /><path d="M3.500 11.500h13" /></>,
+  sliders: <><path d="M4 6h5M13 6h3M4 14h2M10 14h6" /><circle cx="11" cy="6" r="1.800" /><circle cx="8" cy="14" r="1.800" /></>,
+  film:    <><rect x="3.500" y="5" width="13" height="10" rx="1.500" /><path d="M8.300 8v4l3.400-2z" fill="currentColor" stroke="none" /></>,
+  csv:     <><path d="M5.500 3.500h6l3 3v10h-9z" /><path d="M7.500 10h5M7.500 12.500h5M11.500 3.500v3h3" /></>,
+  link:    <><path d="M8.500 11.500a3 3 0 0 0 4.200 0l2.300-2.300a3 3 0 0 0-4.200-4.200l-.8.8" /><path d="M11.500 8.500a3 3 0 0 0-4.200 0L5 10.800A3 3 0 0 0 9.200 15l.8-.8" /></>,
+};
+
+export default function Icon({ name, size = 18, className = '' }) {
+  return (
+    <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 20 20" fill="none"
+      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {P[name] ?? null}
+    </svg>
+  );
+}

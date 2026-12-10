@@ -1,380 +1,279 @@
 // OSM-coastline-conditioned bathymetry.
 //
 // GEBCO/EMODnet rasters (~450 m / ~115 m) smear the coastline so harbors look
-// bad. This module fetches the OSM `natural=coastline` ways inside the domain
-// bbox, closes them into land polygons, rasterizes a land/sea mask onto the
-// nx*ny grid, and (MVP) produces a clean bathymetry from the mask alone.
+// bad. This module takes the OpenStreetMap coastline as drawn by the EMODnet
+// WMS (coastWms.js: OSM data, served by EMODnet), turns it into a land/sea mask
+// on the nx*ny grid and reconciles it with the raster: the mask decides
+// land/sea, the raster gives the depths, and sea cells the raster does not see
+// get an EXPLICIT fill depth chosen by the user (never an invented average).
 //
-// === MVP scope ===
-// Mask only: sea cells -> uniform depth `-hDefault`, land cells -> `+landElev`.
-// The input GEBCO/EMODnet values are ignored. This exercises the full pipeline
-// (fetch -> close -> rasterize -> display) before the reconciliation step that
-// blends the mask with the real raster depths.
+// The coastline comes ONLY from that WMS. The old vector route (the
+// `natural=coastline` ways from a public Overpass server, stitched, clipped and
+// rasterised here) was removed: that server bans clients, and the WMS serves the
+// same data. Scenario files written by older versions may still say
+// `osm_coastline_source: "overpass"`; that is only a label now.
 //
 // === grid convention ===
 // Matches `parseTiff` in bathyApi.js: data[j*nx + i] with row j=0 at NORTH,
 // column i=0 at WEST, depth negative = water, positive = land.
 //   lon(i) = west  + (i + 0.5) / nx * (east  - west)
 //   lat(j) = north - (j + 0.5) / ny * (north - south)
-
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
-
-// ---------------------------------------------------------------------------
-// 1. Fetch coastline ways via Overpass, cached in sessionStorage by bbox.
-// ---------------------------------------------------------------------------
-
-function cacheKey({ west, south, east, north }) {
-  const r = v => v.toFixed(5);
-  return `osm-coast:${r(west)},${r(south)},${r(east)},${r(north)}`;
-}
-
-// Returns an array of ways, each `[[lon,lat], ...]` (full OSM node geometry,
-// not yet clipped to the bbox).
-export async function fetchOsmCoastline(bbox) {
-  const key = cacheKey(bbox);
-  try {
-    const hit = sessionStorage.getItem(key);
-    if (hit) return JSON.parse(hit);
-  } catch { /* sessionStorage may be unavailable; ignore */ }
-
-  const { west, south, east, north } = bbox;
-  // Overpass bbox order is (south,west,north,east).
-  const q = `[out:json][timeout:25];way["natural"="coastline"](${south},${west},${north},${east});out geom;`;
-
-  const res = await fetch(OVERPASS_URL, {
-    method: 'POST',
-    body: 'data=' + encodeURIComponent(q),
-  });
-  if (!res.ok) throw new Error(`Overpass responded ${res.status} ${res.statusText}`);
-  const json = await res.json();
-
-  const ways = (json.elements || [])
-    .filter(el => el.type === 'way' && Array.isArray(el.geometry))
-    .map(el => el.geometry.map(p => [p.lon, p.lat]));
-
-  try { sessionStorage.setItem(key, JSON.stringify(ways)); } catch { /* quota */ }
-  return ways;
-}
+// (for a rotated domain this module works on the axis-aligned ENVELOPE grid;
+// the result is resampled afterwards, see domainPipeline.js).
 
 // ---------------------------------------------------------------------------
-// 1b. Stitch ways into continuous chains.
-//     OSM splits a single coastline into many ways that share endpoint nodes
-//     (a node may sit *inside* the bbox). Joining them before clipping is
-//     essential: an unstitched way ending inside the bbox would snap to a
-//     boundary edge during closing and draw a spurious straight chord.
+// 1. Reconcile the OSM mask with the bathy raster.
+//    The mask is authoritative for land/sea; depths come from the raster where
+//    it has them. Sea cells the raster gives as land (or as exact 0 = "no
+//    data") have NO real depth: they get the explicit `fillDepth`.
 // ---------------------------------------------------------------------------
 
-function ptKey(pt) { return `${pt[0].toFixed(7)},${pt[1].toFixed(7)}`; }
+export const SEA_MIN_DEPTH = 0.5; // m; forced minimum depth in any mask=sea cell
+export const LAND_MIN_ELEV = 0.5; // m; forced minimum elevation in any mask=land cell
+// Depth given to sea cells without data when the user does not choose one.
+// Deliberately shallow: these cells are harbours and the shore band, and a
+// deep invented value (the old domain average gave −21 m inside Portocolom,
+// where the real depth is −1.8 m) shortens the periods by a factor of three.
+export const DEFAULT_FILL_DEPTH = 2; // m
+// Above this share of sea cells without data the result deserves a warning.
+export const FILL_WARN_FRACTION = 0.3;
+// …and so does a patch without data deeper than this fraction of the domain side.
+export const FILL_WARN_GAP = 1 / 8;
 
-export function stitchWays(ways) {
-  const pool = ways.filter(w => w.length >= 2).map(w => w.slice());
-  const chains = [];
-  while (pool.length) {
-    const chain = pool.pop();
-    let extended = true;
-    while (extended) {
-      extended = false;
-      if (ptKey(chain[0]) === ptKey(chain[chain.length - 1])) break; // closed loop
-      const startK = ptKey(chain[0]);
-      const endK   = ptKey(chain[chain.length - 1]);
-      for (let i = 0; i < pool.length; i++) {
-        const w = pool[i];
-        const ws = ptKey(w[0]), we = ptKey(w[w.length - 1]);
-        if (we === endK)        { for (let k = w.length - 2; k >= 0; k--) chain.push(w[k]); }
-        else if (ws === endK)   { for (let k = 1; k < w.length; k++) chain.push(w[k]); }
-        else if (we === startK) { for (let k = w.length - 2; k >= 0; k--) chain.unshift(w[k]); }
-        else if (ws === startK) { for (let k = 1; k < w.length; k++) chain.unshift(w[k]); }
-        else continue;
-        pool.splice(i, 1);
-        extended = true;
-        break;
-      }
+// Fill the `unknown` cells of `values` in place.
+//   seed   number → every unknown cell starts at exactly that value;
+//          'mean' → at the mean of the known in-domain cells (or `fallback`).
+//   iters  Jacobi passes over the unknown cells, with the known in-domain cells
+//          as fixed values. Each pass carries information exactly one cell (in
+//          every direction alike), so with few passes the fill only blends into
+//          real data along its rim and stays at the seed everywhere else.
+// Returns the number of cells filled.
+export function relaxFill(values, inDomain, unknown, nx, ny, { seed = 'mean', iters = 120, fallback = 0 } = {}) {
+  let seedValue = seed;
+  if (seed === 'mean') {
+    let sum = 0, cnt = 0;
+    for (let k = 0; k < values.length; k++) {
+      if (inDomain[k] && !unknown[k]) { sum += values[k]; cnt++; }
     }
-    chains.push(chain);
+    seedValue = cnt ? sum / cnt : fallback;
   }
-  return chains;
-}
+  let count = 0;
+  for (let k = 0; k < values.length; k++) if (unknown[k]) count++;
+  if (!count) return 0;
+  const idxs = new Int32Array(count);
+  for (let k = 0, n = 0; k < values.length; k++) if (unknown[k]) { values[k] = seedValue; idxs[n++] = k; }
 
-// ---------------------------------------------------------------------------
-// 2. Clip polylines to the bbox (Liang-Barsky per segment, merged).
-// ---------------------------------------------------------------------------
-
-function liangBarsky(a, b, bbox) {
-  const { west, south, east, north } = bbox;
-  let t0 = 0, t1 = 1;
-  const dx = b[0] - a[0], dy = b[1] - a[1];
-  const p = [-dx, dx, -dy, dy];
-  const q = [a[0] - west, east - a[0], a[1] - south, north - a[1]];
-  for (let i = 0; i < 4; i++) {
-    if (p[i] === 0) {
-      if (q[i] < 0) return null;            // parallel & outside
-    } else {
-      const t = q[i] / p[i];
-      if (p[i] < 0) { if (t > t1) return null; if (t > t0) t0 = t; }
-      else          { if (t < t0) return null; if (t < t1) t1 = t; }
-    }
-  }
-  return {
-    p0: [a[0] + t0 * dx, a[1] + t0 * dy],
-    p1: [a[0] + t1 * dx, a[1] + t1 * dy],
-    t0, t1,
-  };
-}
-
-function approxEqual(a, b, eps) {
-  return Math.abs(a[0] - b[0]) < eps && Math.abs(a[1] - b[1]) < eps;
-}
-
-// Clip every way to the bbox. Returns { rings, segments }:
-//   rings    – closed loops fully inside the bbox (islands / lakes)
-//   segments – open polylines whose endpoints lie on the bbox boundary
-export function clipWaysToBbox(ways, bbox) {
-  const eps = Math.max(bbox.east - bbox.west, bbox.north - bbox.south) * 1e-7;
-  const rings = [];
-  const segments = [];
-
-  for (const way of ways) {
-    let cur = null;
-    for (let k = 0; k + 1 < way.length; k++) {
-      const r = liangBarsky(way[k], way[k + 1], bbox);
-      if (!r) { cur = null; continue; }
-      if (cur && approxEqual(cur[cur.length - 1], r.p0, eps)) {
-        cur.push(r.p1);
-      } else {
-        cur = [r.p0, r.p1];
-        segments.push(cur); // tentatively a segment
-      }
-      if (r.t1 < 1 - 1e-9) cur = null;      // polyline exited the box here
-    }
-  }
-
-  // Reclassify: a clipped path whose endpoints coincide is a closed ring.
-  const open = [];
-  for (const s of segments) {
-    if (s.length >= 4 && approxEqual(s[0], s[s.length - 1], eps)) rings.push(s);
-    else open.push(s);
-  }
-  return { rings, segments: open };
-}
-
-// ---------------------------------------------------------------------------
-// 3. Close open segments into land polygons by walking the bbox perimeter.
-//    OSM convention: land is on the LEFT of the coastline direction, so to
-//    enclose land we continue along the boundary counter-clockwise (CCW).
-// ---------------------------------------------------------------------------
-
-// Perimeter coordinate, CCW starting at the SW corner:
-//   south edge (W->E) -> east edge (S->N) -> north edge (E->W) -> west edge (N->S)
-function perimParam(pt, bbox) {
-  const { west, south, east, north } = bbox;
-  const w = east - west, h = north - south;
-  // Decide which edge by smallest distance to the four edges.
-  const dS = Math.abs(pt[1] - south), dN = Math.abs(pt[1] - north);
-  const dW = Math.abs(pt[0] - west),  dE = Math.abs(pt[0] - east);
-  const m = Math.min(dS, dN, dW, dE);
-  if (m === dS) return (pt[0] - west) / w * w;                 // [0, w)
-  if (m === dE) return w + (pt[1] - south) / h * h;            // [w, w+h)
-  if (m === dN) return w + h + (east - pt[0]) / w * w;         // [w+h, 2w+h)
-  return 2 * w + h + (north - pt[1]) / h * h;                  // [2w+h, 2w+2h)
-}
-
-function perimCorners(bbox) {
-  const { west, south, east, north } = bbox;
-  const w = east - west, h = north - south;
-  return [
-    { p: [west, south], t: 0 },
-    { p: [east, south], t: w },
-    { p: [east, north], t: w + h },
-    { p: [west, north], t: 2 * w + h },
-  ];
-}
-
-// CCW gap from a to b on a perimeter of length total.
-function ccwGap(a, b, total) {
-  let g = b - a;
-  while (g < 0) g += total;
-  return g;
-}
-
-function onBoundary(pt, bbox, eps) {
-  const { west, south, east, north } = bbox;
-  return Math.abs(pt[0] - west) < eps || Math.abs(pt[0] - east) < eps ||
-         Math.abs(pt[1] - south) < eps || Math.abs(pt[1] - north) < eps;
-}
-
-export function closeLandPolygons(segmentsIn, bbox) {
-  const { west, south, east, north } = bbox;
-  const w = east - west, h = north - south;
-  const total = 2 * (w + h);
-  const corners = perimCorners(bbox);
-  const rings = [];
-
-  // Drop dangling segments: a coastline that terminates inside the bbox (a
-  // data gap, or a chain that couldn't be stitched). Both endpoints must lie
-  // on the boundary for the perimeter walk to close it correctly.
-  const eps = Math.max(w, h) * 1e-6;
-  const segments = segmentsIn.filter(
-    s => onBoundary(s[0], bbox, eps) && onBoundary(s[s.length - 1], bbox, eps)
-  );
-
-  const used = new Array(segments.length).fill(false);
-
-  for (let start = 0; start < segments.length; start++) {
-    if (used[start]) continue;
-    const ring = [];
-    let cur = start;
-    let guard = 0;
-
-    while (guard++ < segments.length + 2) {
-      used[cur] = true;
-      const seg = segments[cur];
-      ring.push(...seg);                       // entry -> exit
-      const exitP = perimParam(seg[seg.length - 1], bbox);
-
-      // Find the next unused segment whose entry is the nearest CCW point.
-      let next = -1, bestGap = Infinity;
-      for (let j = 0; j < segments.length; j++) {
-        if (used[j]) continue;
-        const g = ccwGap(exitP, perimParam(segments[j][0], bbox), total);
-        if (g < bestGap) { bestGap = g; next = j; }
-      }
-      const startGap = ccwGap(exitP, perimParam(segments[start][0], bbox), total);
-
-      const targetGap = next >= 0 && bestGap < startGap ? bestGap : startGap;
-      // Insert any bbox corners crossed while walking CCW from exitP.
-      const crossed = corners
-        .map(c => ({ p: c.p, g: ccwGap(exitP, c.t, total) }))
-        .filter(c => c.g > 1e-12 && c.g < targetGap - 1e-12)
-        .sort((a, b) => a.g - b.g);
-      for (const c of crossed) ring.push(c.p);
-
-      if (next >= 0 && bestGap < startGap) { cur = next; continue; }
-      break;                                   // closed back to start
-    }
-    if (ring.length >= 3) rings.push(ring);
-  }
-  return rings;
-}
-
-// ---------------------------------------------------------------------------
-// 4. Rasterize the land/sea mask. land = inside an odd number of rings.
-// ---------------------------------------------------------------------------
-
-function pointInRings(lon, lat, rings) {
-  let inside = false;
-  for (const ring of rings) {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const xi = ring[i][0], yi = ring[i][1];
-      const xj = ring[j][0], yj = ring[j][1];
-      const hit = (yi > lat) !== (yj > lat) &&
-        lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi;
-      if (hit) inside = !inside;
-    }
-  }
-  return inside;
-}
-
-// Returns a Uint8Array (1 = land, 0 = sea), or null if there is no coastline
-// (caller decides what to do with a fully-land or fully-sea domain).
-export function rasterizeCoastlineMask(rings, { bbox, nx, ny }) {
-  if (!rings.length) return null;
-  const { west, south, east, north } = bbox;
-  const mask = new Uint8Array(nx * ny);
-  for (let j = 0; j < ny; j++) {
-    const lat = north - ((j + 0.5) / ny) * (north - south);
-    for (let i = 0; i < nx; i++) {
-      const lon = west + ((i + 0.5) / nx) * (east - west);
-      mask[j * nx + i] = pointInRings(lon, lat, rings) ? 1 : 0;
-    }
-  }
-  return mask;
-}
-
-// ---------------------------------------------------------------------------
-// 5. Reconcile the OSM mask with the bathy raster.
-//    The mask is authoritative for land/sea; depths come from the raster.
-//    Cells where the two disagree are filled by Laplace relaxation from the
-//    correct-type neighbours, so the conflict band blends smoothly instead of
-//    jumping to a uniform value.
-// ---------------------------------------------------------------------------
-
-const SEA_MIN_DEPTH = 0.5; // m; forced minimum depth in any mask=sea cell
-const LAND_MIN_ELEV = 0.5; // m; forced minimum elevation in any mask=land cell
-
-// Gauss-Seidel Laplace fill. Cells with `unknown[k]` are solved from their
-// in-domain neighbours; cells in-domain but not unknown act as Dirichlet BCs.
-// Unknowns are seeded with the mean of the fixed values (or `fallback` if there
-// are none), then relaxed in place.
-function relaxFill(values, inDomain, unknown, nx, ny, { iters = 120, fallback = 0 }) {
-  let sum = 0, cnt = 0;
-  for (let k = 0; k < values.length; k++) {
-    if (inDomain[k] && !unknown[k]) { sum += values[k]; cnt++; }
-  }
-  const seed = cnt ? sum / cnt : fallback;
-  const idxs = [];
-  for (let k = 0; k < values.length; k++) if (unknown[k]) { values[k] = seed; idxs.push(k); }
-  if (!idxs.length) return;
-
+  const next = new Float32Array(count);
   for (let it = 0; it < iters; it++) {
-    for (const k of idxs) {
-      const i = k % nx, j = (k / nx) | 0;
+    for (let q = 0; q < count; q++) {
+      const k = idxs[q], i = k % nx, j = (k / nx) | 0;
       let s = 0, n = 0;
       if (i > 0      && inDomain[k - 1])  { s += values[k - 1];  n++; }
       if (i < nx - 1 && inDomain[k + 1])  { s += values[k + 1];  n++; }
       if (j > 0      && inDomain[k - nx]) { s += values[k - nx]; n++; }
       if (j < ny - 1 && inDomain[k + nx]) { s += values[k + nx]; n++; }
-      if (n) values[k] = s / n;
+      next[q] = n ? s / n : values[k];
     }
+    for (let q = 0; q < count; q++) values[idxs[q]] = next[q];
   }
+  return count;
 }
 
-// Build the reconciled bathymetry: keep raster depths where mask & raster agree,
-// fill the conflict band from same-type neighbours, then clamp to enforce the
-// mask sign plus a minimum sea depth / land elevation everywhere.
-export function reconcileBathyWithMask(bathy, mask, nx, ny, { hDefault = 10 } = {}) {
+// How far the unknown cells are from data: { max, isolated }.
+//   max       largest distance (cells, 4-neighbour steps through unknown cells)
+//             from an unknown cell to the nearest known in-domain cell;
+//   isolated  unknown cells that cannot reach any known cell (enclosed pools).
+export function maxGapToKnown(inDomain, unknown, nx, ny) {
+  const N = nx * ny, dist = new Int32Array(N).fill(-1);
+  let queue = [], total = 0;
+  for (let k = 0; k < N; k++) {
+    if (unknown[k]) total++;
+    else if (inDomain[k]) { dist[k] = 0; queue.push(k); }
+  }
+  if (!total) return { max: 0, isolated: 0 };
+  let reached = 0, d = 0, max = 0;
+  while (queue.length) {
+    const next = [];
+    d++;
+    for (const k of queue) {
+      const i = k % nx, j = (k / nx) | 0;
+      if (i > 0      && unknown[k - 1]  && dist[k - 1]  < 0) { dist[k - 1]  = d; next.push(k - 1); }
+      if (i < nx - 1 && unknown[k + 1]  && dist[k + 1]  < 0) { dist[k + 1]  = d; next.push(k + 1); }
+      if (j > 0      && unknown[k - nx] && dist[k - nx] < 0) { dist[k - nx] = d; next.push(k - nx); }
+      if (j < ny - 1 && unknown[k + nx] && dist[k + nx] < 0) { dist[k + nx] = d; next.push(k + nx); }
+    }
+    if (next.length) max = d;
+    reached += next.length;
+    queue = next;
+  }
+  return { max, isolated: total - reached };
+}
+
+// Clean a user-supplied fill depth (positive metres). Falls back to the default.
+export function normalizeFillDepth(v) {
+  const d = Math.abs(Number(v));
+  return Number.isFinite(d) && d > 0 ? Math.max(SEA_MIN_DEPTH, d) : DEFAULT_FILL_DEPTH;
+}
+
+// Build the reconciled bathymetry.
+//   options: { fillDepth (m, positive; default DEFAULT_FILL_DEPTH), blendIters }
+// Returns { data, filled, stats }:
+//   data    Float32Array, same convention as the input
+//   filled  Uint8Array per cell: 1 = sea cell WITHOUT real depth (set from
+//           fillDepth), 2 = land cell the raster gave as water, 0 = real data
+//   stats   { cells, seaCells, landCells, seaFilled, seaFilledFraction,
+//             seaFilledMaxGap, seaFilledIsolated, seaFillSignificant,
+//             landFilled, fillDepth, seaWithData }
+//           seaFilledMaxGap = how far (in cells, through water) the worst
+//           filled cell is from a cell with real depth: a few cells is the
+//           shore band, dozens is a harbour the source does not see at all.
+//           seaFilledIsolated = filled cells in pools with no data at all.
+export function reconcileBathyWithMask(bathy, mask, nx, ny, options = {}) {
   const N = nx * ny;
   const out = Float32Array.from(bathy);
+  const filled = new Uint8Array(N);
+  const fillDepth = normalizeFillDepth(options.fillDepth);
+  const blendIters = Number.isInteger(options.blendIters) ? options.blendIters : 6;
 
-  // Land fill: mask says land but raster says water (<0).
+  // Land fill: mask says land but raster says water (<0). Land elevation does
+  // not enter the solver beyond being dry, so the old smooth fill is kept.
   const landDomain = new Uint8Array(N), landUnknown = new Uint8Array(N);
+  let landCells = 0;
   for (let k = 0; k < N; k++) {
-    if (mask[k]) { landDomain[k] = 1; if (out[k] < 0) landUnknown[k] = 1; }
+    if (mask[k]) { landCells++; landDomain[k] = 1; if (out[k] < 0) { landUnknown[k] = 1; filled[k] = 2; } }
   }
-  relaxFill(out, landDomain, landUnknown, nx, ny, { fallback: LAND_MIN_ELEV });
+  const landFilled = relaxFill(out, landDomain, landUnknown, nx, ny, { seed: 'mean', iters: 30, fallback: LAND_MIN_ELEV });
 
-  // Sea fill: mask says sea but raster says land (>0).
+  // Sea fill: mask says sea but the raster has no depth there. `>= 0` and not
+  // `> 0`: EMODnet returns exact 0 where it has no data, and NaN must not pass.
   const seaDomain = new Uint8Array(N), seaUnknown = new Uint8Array(N);
   for (let k = 0; k < N; k++) {
-    if (!mask[k]) { seaDomain[k] = 1; if (out[k] > 0) seaUnknown[k] = 1; }
+    if (!mask[k]) { seaDomain[k] = 1; if (!(out[k] < 0)) { seaUnknown[k] = 1; filled[k] = 1; } }
   }
-  relaxFill(out, seaDomain, seaUnknown, nx, ny, { fallback: -hDefault });
+  const gap = maxGapToKnown(seaDomain, seaUnknown, nx, ny);
+  const seaFilled = relaxFill(out, seaDomain, seaUnknown, nx, ny, { seed: -fillDepth, iters: blendIters });
 
   // Clamp: enforce mask sign + minimum sea depth / land elevation. This also
-  // deepens shallow dárseas (e.g. raster ~-0.1 m) so wetting/drying doesn't
+  // deepens very shallow cells (raster ~-0.1 m) so wetting/drying doesn't
   // treat them as nearly dry.
   for (let k = 0; k < N; k++) {
-    if (mask[k]) { if (out[k] < LAND_MIN_ELEV)  out[k] = LAND_MIN_ELEV; }
-    else         { if (out[k] > -SEA_MIN_DEPTH) out[k] = -SEA_MIN_DEPTH; }
+    if (mask[k]) { if (!(out[k] >= LAND_MIN_ELEV)) out[k] = LAND_MIN_ELEV; }
+    else         { if (!(out[k] <= -SEA_MIN_DEPTH)) out[k] = -SEA_MIN_DEPTH; }
   }
-  return out;
+  const seaCells = N - landCells;
+  const seaFilledFraction = seaCells ? seaFilled / seaCells : 0;
+  return {
+    data: out, filled,
+    stats: {
+      cells: N, seaCells, landCells,
+      seaFilled, seaWithData: seaCells - seaFilled,
+      seaFilledFraction,
+      // Heuristic for the interface: a large share of the water, or a patch
+      // reaching deep (an eighth of the domain) away from any real depth.
+      seaFillSignificant: seaFilledFraction > FILL_WARN_FRACTION || gap.max > Math.max(nx, ny) * FILL_WARN_GAP,
+      seaFilledMaxGap: gap.max, seaFilledIsolated: gap.isolated, landFilled, fillDepth,
+    },
+  };
+}
+
+
+// Statistics of a reconciled bathymetry, counted on the grid given (same fields
+// and same definitions as the `stats` of reconcileBathyWithMask, which it
+// reproduces exactly on that function's own output). Used after resampling a
+// rotated domain, so that warnings count cells of the grid the user sees.
+//   data    reconciled bathymetry (sea < 0, land > 0)
+//   filled  Uint8Array as returned by reconcileBathyWithMask (1 = sea without
+//           depth, 2 = land the raster gave as water)
+export function fillStats(data, filled, nx, ny, fillDepth) {
+  const N = nx * ny;
+  const seaDomain = new Uint8Array(N), seaUnknown = new Uint8Array(N);
+  let seaCells = 0, seaFilled = 0, landFilled = 0;
+  for (let k = 0; k < N; k++) {
+    if (data[k] < 0) { seaCells++; seaDomain[k] = 1; if (filled[k] === 1) { seaUnknown[k] = 1; seaFilled++; } }
+    else if (filled[k] === 2) landFilled++;
+  }
+  const gap = maxGapToKnown(seaDomain, seaUnknown, nx, ny);
+  const seaFilledFraction = seaCells ? seaFilled / seaCells : 0;
+  return {
+    cells: N, seaCells, landCells: N - seaCells,
+    seaFilled, seaWithData: seaCells - seaFilled,
+    seaFilledFraction,
+    seaFillSignificant: seaFilledFraction > FILL_WARN_FRACTION || gap.max > Math.max(nx, ny) * FILL_WARN_GAP,
+    seaFilledMaxGap: gap.max, seaFilledIsolated: gap.isolated, landFilled, fillDepth: normalizeFillDepth(fillDepth),
+  };
 }
 
 // ---------------------------------------------------------------------------
-// Top-level entry point.
+// 2. Top-level entry point.
 // ---------------------------------------------------------------------------
 
-// Fetch + close + rasterize the OSM coastline, then reconcile it with the input
-// bathy raster (mask = land/sea truth, raster = depths). On any failure
-// (Overpass down, no coastline) returns the original bathy so loading never
-// blocks. `hDefault` is only a fallback sea depth used if the raster has no
-// water cell at all inside the domain.
-export async function applyOsmCoastlineMask(bathy, { bbox, nx, ny, hDefault = 10 }) {
-  const ways = await fetchOsmCoastline(bbox);
-  const chains = stitchWays(ways);
-  const { rings: islandRings, segments } = clipWaysToBbox(chains, bbox);
-  const landRings = islandRings.concat(closeLandPolygons(segments, bbox));
-  const mask = rasterizeCoastlineMask(landRings, { bbox, nx, ny });
-  if (!mask) return bathy; // no coastline in view; keep raster as-is
+// The one coastline source: the OSM coastline drawn by the EMODnet WMS
+// (coastWms.js). Fast, world-wide, same host as the bathymetry.
+export const COAST_SOURCES = ['emodnet-wms'];
 
-  return reconcileBathyWithMask(bathy, mask, nx, ny, { hDefault });
+// Get the OSM coastline, turn it into a land/sea mask and reconcile it with the
+// input bathy raster. Never fails because of the coastline service: it resolves to
+//   { data, filled, osm }
+// where osm = { status, source, code, message, stats, tried }:
+//   status 'applied'      mask applied; stats as in reconcileBathyWithMask
+//          'no-coastline' the service answered and there is no coastline in the
+//                         box (all sea or all land): raster returned as is
+//          'unavailable'  the service failed (code = its error code): raster
+//                         returned AS IS, coastline NOT enforced — the interface
+//                         must say so and offer to retry
+//   source  'emodnet-wms', or null when status is 'unavailable'
+//   tried   [{ source, ok, code, message }]
+// `data` is the input array itself when status is not 'applied'.
+// Only a cancellation (options.signal) rejects, with code 'aborted'.
+//   options: { bbox, nx, ny, fillDepth, signal,
+//              wms   options for fetchCoastLineImage (fetchImpl, decodeImpl…) }
+export async function applyOsmCoastlineMask(bathy, { bbox, nx, ny, fillDepth, signal, wms = {} }) {
+  const src = COAST_SOURCES[0], label = COAST_SOURCE_LABEL[src];
+  let mask;
+  try {
+    const { fetchCoastLineImage, coastMaskFromLineImage } = await import('./coastWms.js');
+    const img = await fetchCoastLineImage(bbox, nx, ny, { signal, ...wms });
+    mask = coastMaskFromLineImage(img.data, img.width, img.height, { bathy, nx, ny }).mask;
+  } catch (e) {
+    if (e?.code === 'aborted') throw e;
+    const tried = [{ source: src, ok: false, code: e?.code ?? 'error', message: e?.message ?? String(e) }];
+    return {
+      data: bathy, filled: null,
+      osm: {
+        status: 'unavailable', source: null, code: tried[0].code, stats: null, tried,
+        message: `OSM coastline not available. ${label}: ${tried[0].message} The raster is used as it is, without the coastline correction.`,
+      },
+    };
+  }
+  const tried = [{ source: src, ok: true, code: null, message: '' }];
+  if (!mask)
+    return {
+      data: bathy, filled: null,
+      osm: {
+        status: 'no-coastline', source: src, code: null, stats: null, tried,
+        message: `There is no OpenStreetMap coastline inside this box (source: ${label}): the raster is used as it is.`,
+      },
+    };
+
+  const { data, filled, stats } = reconcileBathyWithMask(bathy, mask, nx, ny, { fillDepth });
+  return { data, filled, osm: { status: 'applied', source: src, code: null, stats, tried, message: appliedMessage(stats) } };
+}
+
+// English sentence of an applied coastline (fallback text of the notice).
+export function appliedMessage(stats) { return `${describeFill(stats)} Coastline source: ${COAST_SOURCE_LABEL[COAST_SOURCES[0]]}.`; }
+
+export const COAST_SOURCE_LABEL = { 'emodnet-wms': 'EMODnet WMS (OSM)' };
+
+// One sentence (English; the interface has its own, by code) about the cells
+// filled without data.
+export function describeFill(stats) {
+  if (!stats || !stats.seaFilled) return 'OSM coastline applied: every water cell has a depth from the source.';
+  const pct = 100 * stats.seaFilledFraction;
+  const share = pct >= 1 ? `${Math.round(pct)} %` : 'less than 1 %';
+  return `OSM coastline applied. ${stats.seaFilled.toLocaleString('en')} water cells (${share} of the water) have no depth ` +
+         `in the source and were set to ${stats.fillDepth} m.` +
+         (stats.seaFillSignificant
+           ? ` The largest patch without data reaches ${stats.seaFilledMaxGap} cells away from the nearest real depth: ` +
+             'there the depth is a guess, not data. Set the real depth of that area, or use a finer source.'
+           : '');
 }

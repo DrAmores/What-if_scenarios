@@ -1,0 +1,10 @@
+/* Bay Sandbox — estilos. Tres capas:
+   tokens.css  variables (paleta del sitio angelamores.org, tipografía, medidas) y base
+   ui.css      sistema de controles (botón, campo, deslizador, sección, pestañas, diálogo…)
+   app.css     layout de la aplicación y piezas propias (mapa, transporte, paneles)
+   bathy.css   herramientas del paso «Batimetría» (paleta, zoom, vista previa, perfil) */
+@import './tokens.css';
+@import './ui.css';
+@import './app.css';
+@import './bathy.css';
+@import './analysis.css';

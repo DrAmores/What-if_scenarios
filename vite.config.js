@@ -4,6 +4,8 @@ import os from 'os'
 import path from 'path'
 
 export default defineConfig({
+  // el sitio la sirve desde /docencia/recursos/bahia/, no desde la raíz
+  base: './',
   plugins: [react()],
   cacheDir: path.join(os.homedir(), '.cache', 'vite', 'bay-sandbox'),
   server: {

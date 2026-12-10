@@ -1,0 +1,202 @@
+
+> bay-sandbox@0.0.0 test
+> node --test test/*.test.mjs
+
+  Merian 10 cells, Δx=400 m: T=810.87 s (theory 807.71), error 0.391 %, ΔV/V=4.1e-11
+  Merian 20 cells, Δx=200 m: T=808.55 s (theory 807.71), error 0.104 %, ΔV/V=1.4e-10
+  Merian 40 cells, Δx=100 m: T=807.94 s (theory 807.71), error 0.029 %, ΔV/V=2.0e-11
+  Merian 80 cells, Δx=50 m: T=807.78 s (theory 807.71), error 0.009 %, ΔV/V=2.8e-11
+  Merian 160 cells, Δx=25 m: T=807.74 s (theory 807.71), error 0.003 %, ΔV/V=-3.1e-11
+  Merian L=400 m, Δx=10 m, ν=5 m²/s: error 0.022 % (dt=0.3570 s)
+  Merian L=400 m, Δx=5 m, ν=5 m²/s: error 0.005 % (dt=0.1785 s)
+  Merian L=400 m, Δx=2.5 m, ν=5 m²/s: error 0.001 % (dt=0.0892 s)
+  period error 16/32/64 cells: 0.1420 % / 0.0355 % / 0.0089 %; observed order 2.00, 2.00
+  axis x: T=144.143 s (theory 144.126), error 0.011 %
+  axis y: T=159.181 s (theory 159.162), error 0.012 %
+  h=10 m, Δx=100 m: c=9.8961 m/s, √(gh)=9.9045, error -0.086 %, amplitude after 350 cells 0.895
+  h=50 m, Δx=100 m: c=22.1303 m/s, √(gh)=22.1472, error -0.077 %, amplitude after 350 cells 0.980
+  h=10 m, Δx=10 m: c=9.9018 m/s, √(gh)=9.9045, error -0.028 %, amplitude after 350 cells 0.957
+  h=100 m, Δx=250 m: c=31.2948 m/s, √(gh)=31.3209, error -0.083 %, amplitude after 350 cells 0.986
+  100 → 10 m, no friction: ratio 1.7645 (theory 1.7783), error -0.77 %
+  50 → 5 m, no friction: ratio 1.7710 (theory 1.7783), error -0.41 %
+  100 → 10 m, default friction: ratio 1.6468 (theory 1.7783), -7.39 %
+  50 → 5 m, default friction: ratio 1.4751 (theory 1.7783), -17.05 %
+  ΔV/V after 4000 steps = -2.77e-11
+✔ Merian: T = 2L/√(gh) within 0.5 % with default parameters (10–160 cells) (1233.740273ms)
+✔ Merian: no bias when refining (the viscosity no longer speeds the wave up) (1256.208781ms)
+✔ Merian: second-order convergence without damping (334.6303ms)
+✔ Merian on a non-square, non-integer grid (Δx = 10.64 m, Δy = 11.75 m), along x and along y (276.136124ms)
+✔ celerity: a packet travels at √(gh) within 0.5 % (1512.771457ms)
+✔ Green's law: (h1/h2)^¼ within 1 % without friction (4399.716505ms)
+✔ Green's law with DEFAULT friction (diagnostic of the depth-dependent friction) (5283.441091ms)
+✔ mass: closed basin with walls and uneven bottom conserves volume to 1e-8 (1159.639693ms)
+  open, Δx=10 m, h=10 m: R = -0.0018 (relative to a wall -0.0019)
+  open, Δx=50 m, h=10 m: R = 0.0019 (relative to a wall 0.0021)
+  open, Δx=200 m, h=10 m: R = 0.0048 (relative to a wall 0.0057)
+  open, Δx=1000 m, h=10 m: R = 0.0165 (relative to a wall 0.0343)
+  open, Δx=50 m, h=100 m: R = -0.0020 (relative to a wall -0.0020)
+  sponge, Δx=10 m, h=10 m: R = -0.0146 (relative to a wall -0.0152)
+  sponge, Δx=50 m, h=10 m: R = -0.0136 (relative to a wall -0.0145)
+  sponge, Δx=200 m, h=10 m: R = -0.0103 (relative to a wall -0.0121)
+  sponge, Δx=1000 m, h=10 m: R = 0.0160 (relative to a wall 0.0333)
+  sponge, Δx=50 m, h=100 m: R = -0.0152 (relative to a wall -0.0154)
+  forced (train ended), Δx=11 m, h=10 m: R = -0.0018 (relative -0.0019)
+  forced (train ended), Δx=50 m, h=10 m: R = 0.0019 (relative 0.0021)
+  forced (train ended), Δx=50 m, h=50 m: R = -0.0020 (relative -0.0020)
+  forced (train ended), Δx=200 m, h=10 m: R = 0.0048 (relative 0.0057)
+  amplitude at the wall / A after 10, 20, 30, 40 periods: 2.002, 2.002, 2.002, 2.002 (ideal 2.000)
+  mean level at 10 / 40 / 60 min: -0.000 / -0.000 / -0.000 cm
+  after 10 700 s: edge cell -0.0001 m, basin mean 0.0000 m
+  open: amplitude/A 0.741…1.403 → R ≈ 0.309;  sponge (24 cells): 0.821…1.247 → R ≈ 0.206  [characteristic edge at 45°: (1−cos θ)/(1+cos θ) = 0.172]
+  south edge 'wall': max |η| = 0.00e+0 m, max |u| = 0.00e+0 m/s
+  south edge 'open': max |η| = 0.00e+0 m, max |u| = 0.00e+0 m/s
+  south edge 'sponge': max |η| = 0.00e+0 m, max |u| = 0.00e+0 m/s
+  south edge 'forced': max |η| = 0.00e+0 m, max |u| = 0.00e+0 m/s
+✔ reflection at normal incidence, 'open': |R| < 3 % for every Δx and depth (4287.100772ms)
+✔ reflection at normal incidence, 'sponge': |R| < 5 % for every Δx and depth (4013.479566ms)
+✔ reflection of an outgoing wave at a 'forced' edge once the wave train has ended: |R| < 3 % (3122.257926ms)
+✔ reflected wave leaves through a 'forced' edge WHILE it is injecting (wall at the far end) (597.998911ms)
+✔ open edge: the mean level returns to zero after a pulse (no drift) (9518.319116ms)
+✔ 'sponge' edge: the edge row is not frozen and does not feed the basin (4276.128456ms)
+✔ oblique exit of a steady plane wave at 45°: open vs sponge (diagnostic with loose bounds) (7064.090145ms)
+✔ deep edge cell whose interior neighbour is dry land: the sea stays at rest (285.692352ms)
+  rms 0.0707 m (A/√2 = 0.0707); line amplitudes in band 0.0137, 0.0138, 0.0137, 0.0137, 0.0137 (expected 0.0137); out of band 2.7e-5, 2.7e-5, 2.7e-5, 2.7e-5
+  delay 428.4 s; correlation 0.9984, gain 1.000, max |Δ| 0.0206 m
+  max |signal| 0.1000 m; second period 10.90 min, last period 2.10 min (sweep 15 → 2 min)
+✔ broadband: same seed → identical signal; another seed → different (526.336489ms)
+✔ broadband: rms = A/√2 over the repeat time, lines only inside [Tmin, Tmax], equal amplitudes (448.691895ms)
+✔ broadband: the interior sees the same signal delayed by distance/c (it really enters) (272.999835ms)
+✔ chirp: amplitude A, period sweeps from Tmax to Tmin (498.772581ms)
+✔ sine: wave train of N periods is measured along the wave (ends cleanly), 'wave_ramp_periods' softens the start (181.377685ms)
+  Δx=12.5 m: T/T(4L)=1.029, Q=29.6
+✔ harbour at Δx = 12.5 m: same period and Q as the coarser grids (Q ≈ 25, was 2.3) (19609.429568ms)
+  Δx=100 m: T/T(4L)=1.019, Q=25.7
+  Δx=50 m: T/T(4L)=1.026, Q=24.5
+  Δx=25 m: T/T(4L)=1.031, Q=25.2
+  ν=5 m²/s: Q = 25.7 / 24.5 / 23.7 (Δx = 100 / 50 / 25 m)
+  ν=0 m²/s: Q = 29.4 / 29.4 (Δx = 100 / 50 m)
+✔ harbour: quarter-wave period and grid-independent Q (default parameters) (16381.059806ms)
+✔ harbour: Q with fixed ν = 5 m²/s (free slip) and with ν = 0, for reference (20741.514507ms)
+  loader: function 1.017 ms/step, vm 14.481 ms/step (x14.2); max|Δ| = 0; max|η| = 3.500 m
+✔ loader: new Function == vm (bit-identical) and faster (6227.313745ms)
+  ηmax at cells 150/250: 0.01000 / 0.01000 m; arrival 824.6 / 1834.8 s (expected 824.6 / 1834.2); ηmin -8.0e-5
+  272 samples in [2427, 7264] s; max |amp − A|cos||/A = 0.0008; mean at the wall 0.0100 m (offset 0.0100); amplitude at the wrong period 0.0364·A
+  amplitude at the wall 1.995·A (2.000), at the node (cell 186) 0.074·A
+✔ maps: max, min and arrival time of a packet in a channel (213.122541ms)
+✔ maps: never-wet land is NaN; reset clears the maps (61.982013ms)
+✔ modal map: first seiche of a closed basin → amplitude A·|cos(πx/L)|, phase 0 / π (158.818721ms)
+✔ modal map of a forced standing wave: amplitude 2A at the wall, node at λ/4 (309.75614ms)
+  bearing 30°: measured 30.00° (error -0.00°, rms of local direction 0.03°); amplitude/A mean 1.000 [0.996 … 1.003]; c = 14.001 m/s (√(gh) = 14.007)
+  bearing 45°: measured 45.00° (error 0.00°, rms of local direction 0.03°); amplitude/A mean 1.000 [0.997 … 1.003]; c = 14.003 m/s (√(gh) = 14.007)
+  bearing 60°: measured 60.00° (error 0.00°, rms of local direction 0.03°); amplitude/A mean 1.000 [0.996 … 1.003]; c = 14.001 m/s (√(gh) = 14.007)
+  bearing 30°, t = 300 s: |η − plane wave|/A max 0.065, rms 0.0066; max |η|/A more than λ/4 ahead of the front 0.0000
+  bearing 45°, t = 300 s: |η − plane wave|/A max 0.060, rms 0.0059; max |η|/A more than λ/4 ahead of the front 0.0000
+  bearing 60°, t = 300 s: |η − plane wave|/A max 0.065, rms 0.0066; max |η|/A more than λ/4 ahead of the front 0.0000
+✔ oblique wave through two forced edges, bearing 30°: one straight front, amplitude A, c = √(gh) (4285.872358ms)
+✔ oblique wave through two forced edges, bearing 45°: one straight front, amplitude A, c = √(gh) (4009.986928ms)
+✔ oblique wave through two forced edges, bearing 60°: one straight front, amplitude A, c = √(gh) (3791.717184ms)
+✔ oblique start-up, bearing 30°: a single front, nothing ahead of it (708.794013ms)
+✔ oblique start-up, bearing 45°: a single front, nothing ahead of it (701.160333ms)
+✔ oblique start-up, bearing 60°: a single front, nothing ahead of it (618.411226ms)
+  walls: η centre = 0.0000 m, ΔV/V = 0.0e+0
+  south open: η centre = 0.1989 m (IB 0.1989), overshoot max 0.1989 m
+  south sponge: η centre = 0.1989 m (IB 0.1989), overshoot max 0.2003 m
+  south forced (A = 0), sponge_width 12: η centre = 0.1989 m (IB 0.1989), overshoot max 0.1989 m
+  south forced (A = 0), sponge_width 2: η centre = 0.1989 m (IB 0.1989), overshoot max 0.1989 m
+  south forced but the wave leaves (bearing 180°): η centre = 0.1989 m (IB 0.1989), overshoot max 0.1989 m
+  south forced with a wave (A = 0.1 m, T = 10 min): mean level: η centre = 0.1989 m (IB 0.1989), overshoot max 0.1989 m
+  Fr=0.5: η = 0.0398 m, a/(1−Fr²) = 0.0398 m (a = 0.0298), ratio 1.000
+  Fr=0.8: η = 0.0826 m, a/(1−Fr²) = 0.0829 m (a = 0.0298), ratio 0.997
+  Fr=1.5: η = -0.0238 m, a/(1−Fr²) = -0.0239 m (a = 0.0298), ratio 0.999
+  heading 90°: η = 0.0826 m, theory 0.0829, ratio 0.997
+  heading 270°: η = 0.0826 m, theory 0.0829, ratio 0.997
+  heading 0°: η = 0.0826 m, theory 0.0829, ratio 0.997
+  heading 180°: η = 0.0826 m, theory 0.0829, ratio 0.997
+  no friction: η = 0.1970 m (theory 0.1919, ratio 1.026); default friction: 0.1927 m (ratio 1.004)
+  η centre 0.1989 m, near the edge -0.0000 m, difference 0.1989 (IB 0.1989)
+  behind the front 0.0099 m (theory 0.0099), between front and free wave -0.0299 m (theory -0.0298), beyond 0.00000 m
+✔ uniform pressure, four walls: no response and no mass change (physically correct) (1625.63175ms)
+✔ uniform pressure −20 hPa, south open: inverted barometer 0.1989 m (1337.583651ms)
+✔ uniform pressure −20 hPa, south sponge: inverted barometer 0.1989 m (1629.959885ms)
+✔ uniform pressure −20 hPa, south forced (A = 0), sponge_width 12: inverted barometer 0.1989 m (1498.40986ms)
+✔ uniform pressure −20 hPa, south forced (A = 0), sponge_width 2: inverted barometer 0.1989 m (1482.630851ms)
+✔ uniform pressure −20 hPa, south forced but the wave leaves (bearing 180°): inverted barometer 0.1989 m (1456.309018ms)
+✔ uniform pressure −20 hPa, south forced with a wave (A = 0.1 m, T = 10 min): mean level: inverted barometer 0.1989 m (1490.182589ms)
+✔ moving pressure: forced wave a/(1 − Fr²) for Fr = 0.5, 0.8, 1.5 (eastward) (3925.31111ms)
+✔ moving pressure: same answer heading E, W, N and S (no sign slip on the y axis) (4898.831912ms)
+✔ moving pressure at Fr = 1 (Proudman resonance): linear growth 0.429·a·X/w (2217.589152ms)
+✔ static gaussian low (speed 0) in an open channel: local inverted barometer (2263.828823ms)
+✔ pressure front (shape "front") started at rest, Fr = 0.5: forced step + the two free waves (392.061704ms)
+✔ probes: regular sampling, values equal to the fields, t = t0 + m·dt (105.37716ms)
+  8 ticks, 1245 samples, dt=1.785 s; probe 3 starts at sample 537
+  300 steps with cap 64: 38 samples kept, stride 8 steps, epoch 5
+✔ probes: incremental chunks in the ticks reproduce getSeries exactly (real loop, slow consumer) (325.22804ms)
+✔ probes: decimation ×2 at the cap keeps exact times and loses no history (46.591515ms)
+✔ probes: reset clears the record and keeps the list; signal = incident wave at the reference corner (82.519913ms)
+✔ probes: setProbes before init (fresh worker) and after dispose is applied by the next init (5.570548ms)
+  ran to t=85.7 s; 150 ms after reset: t=0 s, running=false
+✔ reset while running: the worker stops and stays at t = 0 (341.683476ms)
+  120 ms after re-init: t=0 s, running=false
+✔ init while running: the old loop stops (a new domain does not start by itself) (184.821922ms)
+✔ pause stops the clock; step advances exactly n steps (143.685569ms)
+✔ dispose: stops, drops the state, ignores run until the next init; gen tags (122.10855ms)
+  factor 200 → measured 196 simulated s per real s
+✔ speed: factor mode follows the requested simulated-seconds-per-real-second (501.66162ms)
+  batch (default) 1339× real time, max 8995×
+✔ speed: 'max' is faster than the default 'batch' mode on a small grid (615.222311ms)
+✔ tick keeps its historical shape (eta, u, v ArrayBuffers, simTime, dt) plus optional fields (0.911944ms)
+✔ the gaussian initial condition is never placed on land (1.218363ms)
+  A closed beach to +2 m, gaussian 1 m: dt=1.7848 s, 3362 steps, NaN=false, max|η|=0.995 m, max|u|=1.49 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=8.34e-11
+  B beach, forced S A=0.5 m T=10 min: dt=1.7848 s, 2017 steps, NaN=false, max|η|=1.211 m, max|u|=3.55 m/s, Froude caps=70, clamp volume=0.00e+0 m³, ΔV/V=-1.62e-2
+  C beach, forced S A=2 m T=5 min: dt=1.7848 s, 2017 steps, NaN=false, max|η|=5.270 m, max|u|=8.17 m/s, Froude caps=200, clamp volume=1.76e+4 m³, ΔV/V=1.04e-2
+  D step 200→1 m, forced S A=0.5 m T=10 min: dt=0.3991 s, 9020 steps, NaN=false, max|η|=1.462 m, max|u|=4.48 m/s, Froude caps=139760, clamp volume=7.39e+4 m³, ΔV/V=-8.27e-4
+  E step 200→1 m, forced S A=2 m T=2 min: dt=0.3991 s, 9020 steps, NaN=false, max|η|=7.094 m, max|u|=7.71 m/s, Froude caps=260000, clamp volume=6.80e+6 m³, ΔV/V=4.32e-3
+  F random bathymetry −29…+1 m, gaussian 1 m: dt=1.0481 s, 5725 steps, NaN=false, max|η|=0.998 m, max|u|=0.74 m/s, Froude caps=0, clamp volume=4.86e+2 m³, ΔV/V=2.27e-6
+  G flat 0.2 m, gaussian 0.5 m: dt=5.6440 s, 1063 steps, NaN=false, max|η|=0.497 m, max|u|=0.42 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=1.06e-9
+  H flat 0.2 m, wind 40 m/s from W (closed): dt=5.6440 s, 1063 steps, NaN=false, max|η|=0.614 m, max|u|=0.80 m/s, Froude caps=0, clamp volume=7.83e+4 m³, ΔV/V=2.57e-2
+  I gaussian −3 m over 2 m: dt=3.9909 s, 1503 steps, NaN=false, max|η|=2.000 m, max|u|=2.15 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=-3.72e-6
+  J cells of 1 m, h = 5 m, gaussian 0.5 m: dt=0.0505 s, 1189 steps, NaN=false, max|η|=0.496 m, max|u|=0.18 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=-2.08e-10
+  J2 cells of 1 m, h = 1 m, ν = 5 m²/s: dt=0.0300 s, 2000 steps, NaN=false, max|η|=0.300 m, max|u|=0.26 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=-5.25e-11
+  J3 cells of 2 m, h = 5 m, ν = 5 m²/s: dt=0.1010 s, 1189 steps, NaN=false, max|η|=0.496 m, max|u|=0.13 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=-9.40e-11
+  J4 cells 0.37 × 0.21 m, h = 0.5 m: dt=0.0292 s, 686 steps, NaN=false, max|η|=0.100 m, max|u|=0.15 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=-2.28e-10
+  K lake at rest, island + beach, 8 000 steps: dt=1.9955 s, 8018 steps, NaN=false, max|η|=0.000 m, max|u|=0.00 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=0.00e+0
+  L period 0.1 min, forced S A=0.4 m: dt=1.7848 s, 336 steps, NaN=false, max|η|=0.405 m, max|u|=0.37 m/s, Froude caps=0, clamp volume=0.00e+0 m³, ΔV/V=6.25e-5
+  M Portocolom-like 10.64 × 11.75 m, forced S+E: dt=0.2423 s, 6191 steps, NaN=false, max|η|=2.276 m, max|u|=2.35 m/s, Froude caps=6106, clamp volume=3.01e+1 m³, ΔV/V=-3.87e-2
+✔ robust: A closed beach to +2 m, gaussian 1 m (1657.533561ms)
+✔ robust: B beach, forced S A=0.5 m T=10 min (1020.540089ms)
+✔ robust: C beach, forced S A=2 m T=5 min (1307.028319ms)
+✔ robust: D step 200→1 m, forced S A=0.5 m T=10 min (4639.308796ms)
+✔ robust: E step 200→1 m, forced S A=2 m T=2 min (4690.693143ms)
+✔ robust: F random bathymetry −29…+1 m, gaussian 1 m (3414.435373ms)
+✔ robust: G flat 0.2 m, gaussian 0.5 m (520.370204ms)
+✔ robust: H flat 0.2 m, wind 40 m/s from W (closed) (366.557846ms)
+✔ robust: I gaussian −3 m over 2 m (745.064358ms)
+✔ robust: J cells of 1 m, h = 5 m, gaussian 0.5 m (557.025147ms)
+✔ robust: J2 cells of 1 m, h = 1 m, ν = 5 m²/s (927.609315ms)
+✔ robust: J3 cells of 2 m, h = 5 m, ν = 5 m²/s (551.022397ms)
+✔ robust: J4 cells 0.37 × 0.21 m, h = 0.5 m (333.338534ms)
+✔ robust: K lake at rest, island + beach, 8 000 steps (3346.84988ms)
+✔ robust: L period 0.1 min, forced S A=0.4 m (196.187797ms)
+✔ robust: M Portocolom-like 10.64 × 11.75 m, forced S+E (5664.603783ms)
+✔ robust: invalid grid (dx = 0) is rejected with an error message, not a hang (0.411955ms)
+  95 ticks in 300 ms, simTime 112.3 s
+  after reset: 0 more ticks in 200 ms, last simTime 0
+✔ worker thread: init → run → ticks → reset (stops) → dispose, with transferred buffers (642.90419ms)
+  wind FROM W (270°): slope east−west 6.683e-6, south−north 0.000e+0 (theory ±6.713e-6); max |ΔV/V| = 4.4e-10
+  wind FROM E (90°): slope east−west -6.683e-6, south−north 0.000e+0 (theory ±6.713e-6); max |ΔV/V| = 4.4e-10
+  wind FROM N (0°): slope east−west 0.000e+0, south−north 6.712e-6 (theory ±6.713e-6); max |ΔV/V| = 8.6e-10
+  wind FROM S (180°): slope east−west 0.000e+0, south−north -6.712e-6 (theory ±6.713e-6); max |ΔV/V| = 8.6e-10
+  η NE corner 0.0230 m, SW corner -0.0230 m
+✔ wind from 270° (W): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (1779.455145ms)
+✔ wind from 90° (E): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (1417.997845ms)
+✔ wind from 0° (N): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (1701.064753ms)
+✔ wind from 180° (S): set-up slope τ/(ρgH) toward the downwind shore, mass conserved (1654.677358ms)
+✔ wind from 225° (SW): both components, water piles up in the NE corner (1659.635818ms)
+ℹ tests 83
+ℹ suites 0
+ℹ pass 83
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 37203.441472
